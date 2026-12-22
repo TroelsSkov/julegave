@@ -2,211 +2,312 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f4efe7">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#6fa8d9">
 <title>Glædelig jul</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
   :root{
-    --bg:#f4efe7; --surface:#fffdf9; --ink:#1b1916; --muted:#7c756b; --line:#ddd5c8;
-    --accent:#b8322a; --good:#2f6b45;
-    --serif:'Instrument Serif',Georgia,serif; --sans:Inter,system-ui,-apple-system,sans-serif;
+    --ink:#16202c; --muted:#66727f; --line:#dfe5ec; --paper:#ffffff; --snow:#f3f7fb;
+    --red:#d7262f; --good:#16866a; --lake:#1b8a96; --gold:#e9b23a;
+    --cond:'Barlow Condensed','Arial Narrow',system-ui,sans-serif; --sans:Barlow,system-ui,-apple-system,sans-serif;
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none!important}
-  html,body{background:var(--bg);color:var(--ink);font-family:var(--sans)}
-  body{min-height:100dvh;overscroll-behavior:none}
-  #app{max-width:460px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;
-       padding:calc(env(safe-area-inset-top) + 22px) 22px calc(env(safe-area-inset-bottom) + 26px)}
+  html,body{height:100%;overflow:hidden;background:#cfe2f1;color:var(--ink);font-family:var(--sans);
+            -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 
-  /* top / fremgang */
-  .top{display:flex;align-items:center;gap:14px;margin-bottom:38px}
-  .top small{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .bar{flex:1;height:2px;background:var(--line);border-radius:2px;overflow:hidden}
-  .bar i{display:block;height:100%;background:var(--ink);transition:width .8s cubic-bezier(.2,.7,.2,1)}
+  /* ---------- HUD ---------- */
+  .hud{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;justify-content:space-between;gap:10px;
+       padding:calc(env(safe-area-inset-top, 0px) + 12px) 16px 0;pointer-events:none;transition:opacity .4s}
+  .hud.off{opacity:0}
+  .chip{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+        border-radius:999px;padding:7px 13px 7px 10px;font:700 17px var(--cond);letter-spacing:.02em;font-variant-numeric:tabular-nums;
+        box-shadow:0 2px 10px rgba(20,40,70,.12)}
+  .chip.nok{background:#ffe9a8}
+  .chip svg{width:16px;height:16px}
+  .dots{display:flex;gap:6px;background:rgba(255,255,255,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+        border-radius:999px;padding:8px 11px;box-shadow:0 2px 10px rgba(20,40,70,.12)}
+  .dots i{width:9px;height:9px;border-radius:50%;border:2px solid var(--ink);opacity:.35;transition:all .4s}
+  .dots i.done{background:var(--red);border-color:var(--red);opacity:1}
+  .dots i.now{opacity:1}
+  .pop{position:fixed;font:800 22px var(--cond);color:#fff;text-shadow:0 2px 8px rgba(0,40,80,.45);pointer-events:none;
+       animation:pop 1s ease-out forwards;transform:translate(-50%,0)}
+  @keyframes pop{to{opacity:0;transform:translate(-50%,-60px)}}
+  .tip{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom, 0px) + 22px);transform:translateX(-50%);
+       background:rgba(22,32,44,.78);color:#fff;font:600 14px var(--sans);padding:10px 16px;border-radius:999px;white-space:nowrap;
+       pointer-events:none;transition:opacity .6s}
+  .tip.off{opacity:0}
 
-  /* skærme */
-  .screen{flex:1;display:flex;flex-direction:column;animation:enter .6s cubic-bezier(.2,.7,.2,1) both}
-  .screen.leave{animation:leave .3s ease both}
-  @keyframes enter{from{opacity:0;transform:translateY(16px)}}
-  @keyframes leave{to{opacity:0;transform:translateY(-10px)}}
-
-  h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.01em;line-height:1.02}
-  h1{font-size:clamp(50px,15vw,68px)}
-  h2{font-size:38px;margin-bottom:12px}
-  h1 em,h2 em{color:var(--accent)}
-  .lead{color:var(--muted);font-size:16px;line-height:1.55;white-space:pre-line}
-  .eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:14px}
-  .spacer{flex:1}
-  .fine{font-size:12px;color:var(--muted);text-align:center;margin-top:18px;cursor:pointer;opacity:.75}
-
-  .btn{appearance:none;border:0;width:100%;padding:18px;border-radius:14px;background:var(--ink);color:var(--bg);
-       font:600 16px var(--sans);cursor:pointer;transition:transform .15s ease,opacity .2s}
-  .btn:active{transform:scale(.98)}
-  .btn.ghost{background:transparent;color:var(--muted);font-weight:500;font-size:14px;padding:12px}
+  /* ---------- Fælles knapper ---------- */
+  .btn{appearance:none;border:0;width:100%;padding:17px;border-radius:14px;background:var(--red);color:#fff;
+       font:700 19px var(--cond);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:transform .15s,opacity .2s;
+       box-shadow:0 4px 0 #a51a22}
+  .btn:active{transform:translateY(2px);box-shadow:0 2px 0 #a51a22}
+  .btn.dark{background:var(--ink);box-shadow:0 4px 0 #000}
+  .btn.ghost{background:transparent;color:var(--muted);box-shadow:none;font:600 15px var(--sans);text-transform:none;letter-spacing:0;padding:10px}
   .btn:disabled{opacity:.35}
 
-  .feedback{min-height:24px;margin:16px 0 4px;font-size:15px;color:var(--muted);line-height:1.45;transition:color .2s}
-  .feedback.bad{color:var(--accent)} .feedback.good{color:var(--good)}
+  /* ---------- Intro ---------- */
+  .intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+         padding:calc(env(safe-area-inset-top, 0px) + 7vh) 18px calc(env(safe-area-inset-bottom, 0px) + 26px);
+         background:linear-gradient(to bottom, rgba(10,35,70,.35), transparent 45%)}
+  .intro .box{width:100%;max-width:420px;color:#fff;text-align:center;animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+  .intro > .btn{max-width:420px;animation:rise .9s .4s cubic-bezier(.2,.7,.2,1) both}
+  .intro .eyebrow{font:700 14px var(--cond);letter-spacing:.22em;text-transform:uppercase;opacity:.9}
+  .intro h1{font:800 clamp(46px,14vw,72px)/0.92 var(--cond);text-transform:uppercase;letter-spacing:.01em;margin:10px 0 14px;
+            text-shadow:0 3px 18px rgba(0,30,60,.35)}
+  .intro h1 em{font-style:normal;color:#ffd75e}
+  .intro p{font-size:16px;line-height:1.5;white-space:pre-line;opacity:.95;margin-bottom:24px;text-shadow:0 1px 8px rgba(0,30,60,.4)}
+  .intro .start{width:100%;max-width:420px}
+  .intro .start p{margin-bottom:12px;padding:12px 16px;border-radius:14px;background:rgba(22,32,44,.8);color:#fff;text-align:center;font-weight:600;text-shadow:none;opacity:1;text-wrap:balance}
+  @keyframes rise{from{opacity:0;transform:translateY(20px)}}
+
+  /* ---------- Stop-kort ---------- */
+  .veil{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(12,28,48,.35);
+        backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fade .4s both}
+  @keyframes fade{from{opacity:0}}
+  .sheet{width:100%;max-width:460px;max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 16px);overflow-y:auto;overscroll-behavior:contain;
+         background:var(--paper);border-radius:24px 24px 0 0;padding:0 20px calc(env(safe-area-inset-bottom, 0px) + 22px);
+         animation:slide .55s cubic-bezier(.2,.9,.25,1) both;-webkit-user-select:text;user-select:text}
+  @media (min-width:600px) and (min-height:640px){ .veil{align-items:center} .sheet{border-radius:24px;max-height:calc(100dvh - 48px)} }
+  @keyframes slide{from{transform:translateY(100%)}}
+  .veil.out{animation:fade .35s reverse both} .veil.out .sheet{animation:slide .35s reverse both}
+  .sheet header{position:sticky;top:0;z-index:5;background:var(--paper);display:flex;align-items:center;gap:13px;padding:20px 0 14px;
+                border-bottom:1px solid var(--line);margin-bottom:18px}
+  .piste{flex:none;width:44px;height:44px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;
+         font:800 22px var(--cond);border:3px solid #fff;box-shadow:0 0 0 2px var(--red)}
+  .piste.gold{background:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+  .sheet header small{display:block;font:700 12px var(--cond);letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  .sheet header h2{font:800 28px/1 var(--cond);text-transform:uppercase;letter-spacing:.01em}
+  .sheet h3{font:700 30px/1.05 var(--cond);letter-spacing:.005em;margin-bottom:10px}
+  .sheet h3 em{font-style:normal;color:var(--red)}
+  .lead{color:var(--muted);font-size:16px;line-height:1.55;white-space:pre-line}
+  .riddle{font:500 21px/1.4 var(--sans);white-space:pre-line;margin-top:4px;padding:16px 18px;background:var(--snow);border-radius:14px;border-left:4px solid var(--lake)}
+  .feedback{min-height:24px;margin:14px 0 4px;font-size:15px;font-weight:500;color:var(--muted);line-height:1.45}
+  .feedback.bad{color:var(--red)} .feedback.good{color:var(--good)}
+  .center{text-align:center}
+  .fine{font-size:13px;color:var(--muted);text-align:center;margin-top:16px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
   .shake{animation:shake .4s}
   @keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
-  .jiggle{animation:jiggle .35s}
-  @keyframes jiggle{30%{transform:scale(.96) rotate(-1deg)}60%{transform:scale(1.02) rotate(1deg)}}
+  .foot{margin-top:18px}
+  .foot .btn{animation:rise .45s both}
 
-  .next{margin-top:auto;padding-top:22px;opacity:0;transform:translateY(10px);transition:opacity .4s,transform .4s}
-  .next.in{opacity:1;transform:none}
+  input.answer{width:100%;background:var(--snow);border:2px solid var(--line);color:var(--ink);border-radius:14px;
+       padding:15px 16px;font:600 17px var(--sans);outline:none;transition:border-color .2s;margin:18px 0 0;-webkit-user-select:text;user-select:text}
+  input.answer:focus{border-color:var(--lake)}
+  form .btn{margin-top:4px}
+  .hint p{margin-top:10px;padding:13px 15px;border-radius:12px;background:#fff8e4;border:1px dashed var(--gold);color:#6b5520;font-size:14px;line-height:1.5}
 
-  input.answer{width:100%;background:var(--surface);border:1px solid var(--line);color:var(--ink);border-radius:14px;
-       padding:17px 18px;font:500 17px var(--sans);outline:none;transition:border-color .2s;margin-top:22px}
-  input.answer:focus{border-color:var(--ink)}
-  .riddle{font-family:var(--serif);font-style:italic;font-size:25px;line-height:1.3;white-space:pre-line;margin-top:6px}
-  .hint p{margin-top:10px;padding:14px 16px;border-radius:12px;background:var(--surface);border:1px dashed var(--line);color:var(--muted);font-size:14px;line-height:1.5}
-
-  /* start */
-  .start h1{margin-top:12vh}
-  .secret{cursor:pointer;display:inline-block}
-  .secret.pulse{animation:pulse 2.4s ease-in-out infinite}
-  @keyframes pulse{50%{color:var(--accent)}}
-  .sub{margin-top:18px}
-  .troll{font-family:var(--serif);font-style:italic;font-size:26px;line-height:1.25;min-height:66px;margin-top:40px;color:var(--ink)}
-  .troll.swap{animation:enter .35s ease both}
-
-  /* knappen der flygter */
-  .zone{position:relative;height:280px;margin-top:20px}
-  .zone .btn{position:absolute;width:auto;padding:16px 30px}
-  .zone .yes{left:0;top:110px;transition:left .25s cubic-bezier(.3,1.4,.5,1),top .25s cubic-bezier(.3,1.4,.5,1)}
-  .zone .no{right:0;top:110px;background:var(--surface);color:var(--ink);border:1px solid var(--line);transform-origin:right center;transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
+  /* flygtende knap */
+  .zone{position:relative;height:230px;margin-top:6px}
+  .zone .btn{position:absolute;width:auto;padding:15px 30px}
+  .zone .yes{left:0;top:90px;transition:left .25s cubic-bezier(.3,1.4,.5,1),top .25s cubic-bezier(.3,1.4,.5,1)}
+  .zone .no{right:0;top:90px;background:var(--paper);color:var(--ink);box-shadow:0 0 0 2px var(--line);transform-origin:right center;transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
 
   /* quiz */
-  .options{display:grid;gap:10px;margin-top:22px}
-  .opt{text-align:left;background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:17px 18px;border-radius:14px;
-       font:500 16px var(--sans);cursor:pointer;transition:opacity .2s,border-color .2s}
-  .opt.wrong{border-color:var(--accent);color:var(--accent);opacity:.55;text-decoration:line-through}
+  .options{display:grid;gap:10px;margin-top:18px}
+  .opt{text-align:left;background:var(--snow);border:2px solid var(--line);color:var(--ink);padding:15px 16px;border-radius:14px;
+       font:600 16px var(--sans);cursor:pointer;transition:opacity .2s,border-color .2s}
+  .opt.wrong{border-color:var(--red);color:var(--red);opacity:.55;text-decoration:line-through}
 
   /* billede + kort */
-  .photo{border-radius:16px;overflow:hidden;aspect-ratio:4/3;margin:18px 0 12px;background:repeating-linear-gradient(45deg,#ebe4d8 0 12px,#e5ddcf 12px 24px);
+  .photo{border-radius:14px;overflow:hidden;aspect-ratio:4/3;margin:14px 0 10px;background:repeating-linear-gradient(45deg,#e8eef4 0 12px,#e0e8f0 12px 24px);
          display:grid;place-items:center;color:var(--muted);font-size:14px}
   .photo img{width:100%;height:100%;object-fit:cover;display:block}
-  .map{height:300px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#e9e4da}
-  .leaflet-tile-pane{filter:grayscale(.75) sepia(.18) contrast(.95)}
-  .pin{background:var(--accent);border:3px solid #fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+  .map{height:280px;border-radius:14px;overflow:hidden;border:2px solid var(--line);background:#e9eef3}
+  .pin{background:var(--red);border:3px solid #fff;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.3)}
   .pin.good{background:var(--good)}
   .leaflet-control-attribution{font-size:9px!important;background:rgba(255,255,255,.6)!important}
 
+  /* dato */
+  input.answer[type=date]{-webkit-appearance:none;appearance:none;min-height:56px;display:block;text-align:left}
+  input.answer[type=date]::-webkit-date-and-time-value{text-align:left}
+
+  /* rækkefølge */
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+  .tile{position:relative;padding:0;border:3px solid transparent;border-radius:14px;overflow:hidden;aspect-ratio:1;cursor:pointer;
+        background:repeating-linear-gradient(45deg,#e8eef4 0 12px,#e0e8f0 12px 24px);transition:border-color .2s,transform .15s}
+  .tile:active{transform:scale(.97)}
+  .tile img{width:100%;height:100%;object-fit:cover;display:block}
+  .tile b{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+          background:rgba(255,255,255,.85);color:var(--muted);font:800 19px var(--cond);border:2px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.25)}
+  .tile.on{border-color:var(--red)} .tile.on b{background:var(--red);color:#fff}
+  .tile.right{border-color:var(--good)} .tile.right b{background:var(--good);color:#fff}
+  .tile figcaption{position:absolute;inset:auto 0 0 0;padding:18px 9px 7px;background:linear-gradient(transparent,rgba(0,0,0,.7));
+          color:#fff;font:600 13px/1.25 var(--sans);text-align:left;animation:rise .4s both}
+  .tiles.done .tile{cursor:default}
+
+  /* lande */
+  .memo{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:16/10;margin:14px 0 10px;background:#e0e8f0}
+  .memo ~ .feedback{margin:0 0 8px} .memo ~ .map{height:235px}
+  .memo img{width:100%;height:100%;object-fit:cover;display:block;animation:fade .4s both}
+  .memo small{position:absolute;top:8px;left:8px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.88);
+              font:700 12px var(--cond);letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+
+  /* puslespil */
+  .puzzle{position:relative;display:grid;gap:3px;margin-top:18px;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--line);
+          transition:gap .5s;touch-action:manipulation}
+  .puzzle .pc{border:0;padding:0;background-repeat:no-repeat;background-color:#dde5ee;cursor:pointer;transition:filter .15s,box-shadow .15s}
+  .puzzle .pc.sel{box-shadow:inset 0 0 0 4px var(--red);filter:brightness(1.12)}
+  .puzzle.done{gap:0} .puzzle.done .pc{cursor:default}
+  .puzzle .peek{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;pointer-events:none;transition:opacity .2s}
+  .puzzle.peeking .peek{opacity:1}
+  .peekbtn{margin-top:10px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
   /* lås */
-  .lock{position:relative;display:flex;justify-content:center;gap:8px;margin:34px 0 6px}
-  .lock::after{content:'';position:absolute;left:50%;transform:translateX(-50%);top:56px;height:56px;width:calc(100% + 12px);max-width:340px;
-       border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);pointer-events:none;opacity:.18;transition:all .4s}
-  .lock.open::after{opacity:1;border-color:var(--good)}
-  .wheel{width:58px;height:168px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;
+  .lock{position:relative;display:flex;justify-content:center;gap:8px;margin:26px 0 6px;padding:10px 0;background:var(--ink);border-radius:18px}
+  .lock::after{content:'';position:absolute;left:12px;right:12px;top:66px;height:56px;border-radius:10px;
+       border:2px solid rgba(255,255,255,.25);pointer-events:none;transition:all .4s}
+  .lock.open::after{border-color:#5fe0b5}
+  .wheel{width:54px;height:168px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;color:#fff;
          -webkit-mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}
   .wheel::-webkit-scrollbar{display:none}
-  .wheel div{height:56px;display:grid;place-items:center;scroll-snap-align:center;font:400 40px var(--serif);font-variant-numeric:tabular-nums}
+  .wheel div{height:56px;display:grid;place-items:center;scroll-snap-align:center;font:700 40px var(--cond);font-variant-numeric:tabular-nums}
   .wheel .pad{scroll-snap-align:none}
-  .lock.open .wheel div{color:var(--good)}
-  .lock .sep{align-self:center;font:400 34px var(--serif);color:var(--muted)}
-  .center{text-align:center}
+  .lock.open .wheel div{color:#5fe0b5}
+  .lock .sep{align-self:center;font:700 34px var(--cond);color:rgba(255,255,255,.4)}
 
-  /* falsk loading */
-  .load{position:relative;height:56px;border-radius:14px;background:var(--surface);border:1px solid var(--line);overflow:hidden;margin-top:28px;cursor:pointer}
-  .load i{position:absolute;inset:0 auto 0 0;width:0;background:var(--ink)}
-  .load span{position:absolute;inset:0;display:grid;place-items:center;font:600 15px var(--sans);color:#fff;mix-blend-mode:difference;font-variant-numeric:tabular-nums}
+  /* ryst */
+  .load{position:relative;height:58px;border-radius:14px;background:var(--snow);border:2px solid var(--line);overflow:hidden;margin-top:22px;cursor:pointer}
+  .load i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#9fd3f0,#cfeaf8);}
+  .load span{position:absolute;inset:0;display:grid;place-items:center;font:800 20px var(--cond);letter-spacing:.06em;color:var(--ink);font-variant-numeric:tabular-nums}
   .load.full i{background:var(--good);transition:width .4s,background .4s}
-  .load.full span{mix-blend-mode:normal;color:#fff}
+  .load.full span{color:#fff}
   .load.jolt{animation:shake .3s}
 
-  /* finale */
-  .finale > *{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
-  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-  .finale h1{margin-top:8vh;font-size:clamp(46px,13vw,62px)}
-  .finale .details{font-size:13px;letter-spacing:.14em;text-transform:uppercase;margin-top:22px;color:var(--ink)}
-  .finale .lead{margin-top:22px}
-  .finale .sig{font-family:var(--serif);font-style:italic;font-size:24px;margin-top:30px;color:var(--muted)}
+  /* ---------- Finale: skipas ---------- */
+  .finale{position:fixed;inset:0;overflow-y:auto;display:flex;align-items:center;justify-content:center;
+          padding:calc(env(safe-area-inset-top, 0px) + 20px) 18px calc(env(safe-area-inset-bottom, 0px) + 20px);
+          background:rgba(12,28,48,.55);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);animation:fade .8s both}
+  .pass{position:relative;width:100%;max-width:380px;background:#fbf7ee;border-radius:24px;overflow:hidden;margin:auto;
+        box-shadow:0 30px 60px rgba(0,20,40,.45);animation:passIn 1.1s cubic-bezier(.2,.9,.25,1) .3s both;-webkit-user-select:text;user-select:text}
+  @keyframes passIn{from{opacity:0;transform:translateY(60px) rotate(-6deg) scale(.9)}}
+  .pass .hero{position:relative;color:#fff}
+  .pass .hero svg{display:block;width:100%;height:auto}
+  .pass .hero b{position:absolute;left:22px;top:18px;font:800 46px/.9 var(--cond);letter-spacing:.01em}
+  .pass .hero span{position:absolute;right:22px;top:21px;font:700 17px/1 var(--cond)}
+  .pass .holder{position:relative;display:flex;align-items:flex-end;gap:14px;padding:0 22px;margin-top:-52px}
+  .pass .holder img{flex:none;width:96px;height:112px;object-fit:cover;border:4px solid #fbf7ee;border-radius:12px;background:#dfe5ec}
+  .pass .holder p{font:600 14px/1.2 var(--sans);color:var(--muted);padding-bottom:4px}
+  .pass .holder p b{display:block;font:800 32px/1 var(--cond);color:var(--ink)}
+  .pass .main{padding:20px 22px 22px}
+  .pass .main > *{animation:rise .8s cubic-bezier(.2,.7,.2,1) both}
+  .pass h1{font:800 clamp(34px,9.6vw,42px)/1 var(--cond);text-wrap:balance}
+  .pass h1 em{font-style:normal;color:var(--red)}
+  .pass .details{font:700 19px/1.25 var(--cond);color:#7b7048;margin-top:8px}
+  .pass .lead{margin-top:14px;color:var(--ink)}
+  .pass .sig{font:600 17px var(--sans);margin-top:12px;color:var(--ink)}
+  .pass .meta{display:flex;justify-content:space-between;gap:12px;padding:14px 22px 16px;border-top:2px dashed #d9d0b8}
+  .pass .meta small{display:block;font:500 13px/1.3 var(--sans);color:var(--muted)}
+  .pass .meta b{font:800 20px/1.1 var(--cond);white-space:nowrap}
+  .again{display:block;margin:14px auto 0;background:none;border:0;color:rgba(255,255,255,.75);font:600 13px var(--sans);text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
-<div id="app"></div>
+<canvas id="game"></canvas>
+
+<div class="hud off" id="hud">
+  <div class="chip" id="alt"><svg viewBox="0 0 16 16"><path d="M1 14 6 5l3 5 2-3 4 7z" fill="currentColor"/></svg><span>1965 m</span></div>
+  <div class="dots" id="dots"></div>
+  <div class="chip" id="stars"><svg viewBox="0 0 16 16"><path d="m8 1 2.1 4.6 5 .5-3.8 3.3 1.1 4.9L8 11.8l-4.4 2.5 1.1-4.9L.9 6.1l5-.5z" fill="#e9b23a"/></svg><span>0</span></div>
+</div>
+<div class="tip off" id="tip">Hold fingeren i venstre eller højre side for at styre</div>
+<div id="ui"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 /* =====================================================================
    INDHOLD – ret alt herinde. Tekst i [firkantede klammer] er pladsholdere.
-   *ord* i titler bliver fremhævet med rødt.
+   *ord* i titler bliver fremhævet.
    ===================================================================== */
 const C = {
   navn: "Mia",
-  undertekst: "[Og glædelig jul til hele familien. Skriv din egen hilsen her.]",
+  intro: {
+    eyebrow: "Schmittenhöhe · 1965 m",
+    titel: "Glædelig jul, *Mia*",
+    tekst: "Din gave venter nede i byen ved søen.\nDu skal bare ned til den. Der er et par stop på vejen.",
+    knap: "Spænd skiene",
+    fortsaet: "Fortsæt turen"
+  },
 
-  // Startskærmen: én ny tekst for hvert tryk på knappen. Den rigtige vej videre er at trykke på navnet.
-  startKnap: "Videre",
-  startTroll: [
-    "Du skal trykke på knappen.",
-    "Ja, den der. Igen.",
-    "Lidt hårdere måske?",
-    "Okay, nu trykker du bare for sjov.",
-    "Mia. Det er ikke knappen.",
-    "Kig dig omkring.",
-    "Det handler om dig."
-  ],
+  // Hun skal have OVER så mange stjerner for at få gaven (der er 306 på pisten). Fald koster 2.
+  stjernekrav: 150,
+  faldKoster: 2,
+
+  // Mias udseende i spillet
+  skiloeber: { jakke: "#9c9068", bukser: "#1f2a44", hjelm: "#f2f4f7", haar: "#6b4426", ski: "#1b8a96" },
 
   // Tilfældige svar når hun svarer forkert
   forkert: ["Nej.", "Stadig nej.", "Interessant bud. Forkert, men interessant.", "Prøv lige at tænke dig om.", "Jeg siger det ikke til nogen."],
 
-  poster: [
-    { type: "flygt",
-      titel: "Er du klar til *første* opgave?",
-      ja: "Ja", nej: "Nej",
-      flugt: ["Hov.", "For langsom.", "Næsten!", "Du kan godt.", "Okay. Jeg er træt nu. Tryk bare."],
-      nejSvar: ["Det svar accepterer vi ikke.", "Forkert knap.", "Nej er ikke en mulighed.", "Den bliver bare større, ikke?"],
-      ok: "Godt. Så kører vi." },
+  // Stoppene på vej ned. bygning: "gondol" | "hytte" | "udsigt" | "bar" | "depot" | "by"
+  stationer: [
+    { navn: "Gipfelstation", bygning: "gondol",
+      type: "raekkefolge",
+      titel: "Hvad kom *først*?",
+      tekst: "Tryk på billederne i den rækkefølge, de er taget. Ældste først.",
+      // Skriv dem i den RIGTIGE rækkefølge, ældste først. De bliver blandet i spillet.
+      // Tilføj evt. tekst: "..." til et billede for at vise en tekst under det, når hun har løst den.
+      billeder: [
+        { billede: "Billeder/Skiferie.jpg" },
+        { billede: "Billeder/Paris.jpg" },
+        { billede: "Billeder/Italien.jpg" },
+        { billede: "Billeder/Østrig.jpg", fokus: "50% 27%" }   // fokus: hvilken del af billedet der vises (vandret, lodret)
+      ],
+      hint: "[Hint] Tænk på hvad vi havde på.",
+      ok: "Lige præcis. Hvilke ture." },
 
-    { type: "gaade",
-      titel: "En *gåde*",
-      tekst: "[Din gåde her]\n\nJo mere du tager, jo mere efterlader du. Hvad er jeg?",
-      svar: ["fodspor", "skridt", "fodtrin"],
-      hint: "[Hint] Kig ned.",
-      falskSucces: ["Korrekt! 🎉", "…nej, jeg lavede sjov.", "Okay. Det var faktisk rigtigt."] },
+    { navn: "Almhütte", bygning: "hytte",
+      type: "puslespil",
+      titel: "Læg billedet *sammen*",
+      tekst: "Billedet på væggen i hytten er faldet fra hinanden.",
+      billede: "Billeder/Puslespil.jpg", // beskæres til et kvadrat fra midten
+      brikker: 3,                        // 3 giver 3×3 brikker, 4 giver 4×4
+      ok: "Sådan. Den kan hænge igen." },
 
-    { type: "kort",
-      titel: "Hvor er *det* her?",
-      tekst: "Tryk på kortet præcis der, hvor billedet er taget.",
-      billede: "",                       // fx "billeder/sted.jpg"
-      sted: [55.6798, 12.5907],          // [Breddegrad, længdegrad] hvor billedet er taget
-      radius: 300,                       // hvor tæt hun skal ramme, i meter
-      start: [-33.8688, 151.2093], zoom: 11,   // kortet starter i Sydney 🙃
-      hint: "[Hint] Prøv at zoome ud. Langt ud.",
-      ok: "Lige præcis der." },
+    { navn: "Panoramablick", bygning: "udsigt",
+      type: "omraade",
+      titel: "Hvor er *minderne* fra?",
+      tekst: "Nu har vi kigget på nogle minder. Men hvor er de fra? Tryk på stedet på kortet.",
+      // sted: [breddegrad, længdegrad]. radius: hvor tæt hun skal ramme, i km.
+      billeder: [
+        { billede: "Billeder/Skiferie.jpg", navn: "Zell am See",  sted: [47.3249, 12.7966], radius: 25 },
+        { billede: "Billeder/Paris.jpg",    navn: "Paris",        sted: [48.8566, 2.3522],  radius: 25 },
+        { billede: "Billeder/Italien.jpg",  navn: "Cinque Terre", sted: [44.1270, 9.7120],  radius: 20 },
+        { billede: "Billeder/Østrig.jpg",   navn: "Neukirchen",   sted: [47.2497, 12.2766], radius: 15, fokus: "50% 27%", format: "6/5" }
+      ],
+      start: [47.0, 8.0], zoom: 4,           // kortet starter over Alperne
+      ok: "Alle fire. Godt husket." },
 
-    { type: "quiz",
-      titel: "[Hvor havde vi vores *første* date?]",
-      svar: ["[Forkert svar 1]", "[Forkert svar 2]", "[Forkert svar 3]", "[Forkert svar 4]"],
-      skjult: "Ingen af dem passer? Tryk her.",
-      rigtigeSvar: ["[rigtigt svar]"],
-      ok: "Endelig." },
+    { navn: "Skidepot", bygning: "depot",
+      type: "laas",
+      titel: "Skiskabet er låst med en dato, du *burde* kende",
+      tekst: "Dagen vi blev kærester.\nDag · måned",
+      kode: "1310", skille: [2],
+      hint: "Det var en tirsdag i efteråret 2020.",
+      ok: "Klik. 13. oktober 2020." },
 
-    { type: "laas",
-      titel: "En dato, du *burde* kende",
-      tekst: "[Dagen vi mødtes]\nDD · MM",
-      kode: "2412", skille: [2],
-      hint: "[Hint]",
-      ok: "Klik. Den er åben." },
-
-    { type: "ryst",
-      titel: "Henter din *gave*…",
-      beskeder: ["Hmm. Den sidder fast.", "Prøv at ryste telefonen."],
+    { navn: "Zell am See", bygning: "by",
+      type: "ryst",
+      titel: "Gaven er *frosset fast*",
+      tekst: "Den sidder i sneen lige foran dig.",
+      beskeder: ["Hmm. Den rokker sig ikke.", "Prøv at ryste telefonen."],
       fallback: "Ingen rystesensor? Tryk på baren i stedet.",
       ok: "Sådan. Den løsnede sig." }
   ],
 
   gave: {
-    eyebrow: "Din gave",
     titel: "[Jeg tager dig ud at *spise*.]",
     detaljer: "[Restaurant] · [Dato, kl.]",
     tekst: "[En personlig besked fra dig]",
-    fra: "[– Dit navn]"
+    fra: "[– Dit navn]",
+    pasTekst: "Jul 2026",
+    billede: "Billeder/Skiferie.jpg", fokus: "62% 50%"   // pasfoto på skipasset
   }
 };
 
@@ -218,137 +319,806 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const fmt = s => esc(s).replace(/\*(.+?)\*/g, '<em>$1</em>');
 const norm = s => String(s).toLowerCase().replace(/[^a-z0-9æøåäöü]/g, '');
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch(e){} };
-const restart = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
+const restart = (el, c = 'shake') => { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); };
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// OpenStreetMaps egne kort afviser sider, der er åbnet direkte som fil, derfor Esri
+const KORT_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+const MDR = ['januar', 'februar', 'marts', 'april', 'maj', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'december'];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeIn = (a, b, t) => a + (b - a) * t * t;
+const easeInOut = (a, b, t) => a + (b - a) * ((-Math.cos(t * Math.PI) / 2) + 0.5);
+function rng(seed){ let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+const hex = h => [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+const mix = (a, b, t) => `rgb(${a[0]+(b[0]-a[0])*t|0},${a[1]+(b[1]-a[1])*t|0},${a[2]+(b[2]-a[2])*t|0})`;
+function cv(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
 
-const KEY = 'julejagt-trin';
-const N = C.poster.length;
-const app = document.getElementById('app');
-const store = {
-  get(){ try { return +localStorage.getItem(KEY) || 0; } catch(e){ return 0; } },
-  set(n){ try { localStorage.setItem(KEY, n); } catch(e){} },
-  clear(){ try { localStorage.removeItem(KEY); } catch(e){} }
-};
-let step = store.get();
-if (new URLSearchParams(location.search).has('reset')) { step = 0; store.clear(); try { history.replaceState(null, '', location.pathname); } catch(e){} }
-let current = null, nejI = 0;
+/* ---------- fremgang (gemmes ikke) ---------- */
+const Q = new URLSearchParams(location.search);
+let save = { done: 0, stars: 0 };   // spillet starter altid forfra
+if (Q.has('station')) save = { done: clamp(+Q.get('station') || 0, 0, C.stationer.length), stars: +Q.get('stjerner') || 0 };
 
-function go(n){
-  step = n; store.set(n);
-  if (current) { current.classList.add('leave'); setTimeout(render, 300); } else render();
+/* ---------- verden ---------- */
+const SEG = 200, ROAD_W = 2000, DRAW = 260, CAM_DEPTH = 1 / Math.tan(50 * Math.PI / 180);
+const MAX = 10500, ACCEL = 3600, BRAKE = 9000, OFF_MAX = 3000, CENTRIF = 0.2, PLAYER_HW = 0.07;
+const NS = C.stationer.length;
+let segments = [], stationSeg = [], finalZ = 1;
+
+function lastY(){ return segments.length ? segments[segments.length - 1].p2.world.y : 0; }
+function addSeg(curve, y){
+  const n = segments.length;
+  segments.push({ i: n, curve, sprites: [], band: (n >> 2) & 1,
+    p1: { world: { y: lastY(), z: n * SEG }, camera: {}, screen: {} },
+    p2: { world: { y, z: (n + 1) * SEG }, camera: {}, screen: {} } });
 }
+function addRoad(enter, hold, leave, curve, dy){
+  const y0 = lastY(), y1 = y0 + dy * SEG, tot = enter + hold + leave;
+  for (let i = 0; i < enter; i++) addSeg(easeIn(0, curve, i / enter), easeInOut(y0, y1, i / tot));
+  for (let i = 0; i < hold; i++)  addSeg(curve, easeInOut(y0, y1, (enter + i) / tot));
+  for (let i = 0; i < leave; i++) addSeg(easeInOut(curve, 0, i / leave), easeInOut(y0, y1, (enter + hold + i) / tot));
+}
+const add = (n, kind, x, hw = 0) => { if (segments[n]) segments[n].sprites.push({ k: kind, x, hw }); };
+
+function buildTrack(){
+  segments = []; stationSeg = [];
+  const r = rng(11);
+  addRoad(0, 40, 0, 0, -2);
+  C.stationer.forEach((st, i) => {
+    const len = i === 0 ? 240 : 760, start = segments.length, soft = i === 0 ? 0.45 : 1;
+    while (segments.length - start < len - 70) {
+      const k = r();
+      if (k < 0.25) addRoad(0, 30 + r() * 40 | 0, 0, 0, -(2 + r() * 6));
+      else {
+        const c = (r() < .5 ? -1 : 1) * (1.6 + r() * 4.2) * soft;
+        const dy = r() < 0.2 ? 3 + r() * 5 : -(4 + r() * 16);
+        addRoad(18 + r() * 25 | 0, 20 + r() * 50 | 0, 18 + r() * 25 | 0, c, dy * soft);
+      }
+    }
+    addRoad(15, 40, 15, 0, -3);
+    stationSeg.push(segments.length);
+    addRoad(0, i === NS - 1 ? DRAW + 40 : 12, 0, 0, i === NS - 1 ? 0 : -1);
+  });
+  finalZ = stationSeg[NS - 1] * SEG;
+
+  const last = stationSeg[NS - 1];
+  for (let n = 0; n < segments.length; n++) {
+    const town = n > last - 240;
+    const nearSt = stationSeg.some(s => n > s - 70 && n < s + 14);
+    if (n % 7 === 0 && n < last + 20) { add(n, 'pole', -1.07); add(n, 'pole', 1.07); }
+    if (town) {
+      if (r() < 0.3) add(n, 'house' + (r() * 4 | 0), -(1.7 + r() * 2.6), 0.4);
+      if (r() < 0.3) add(n, 'house' + (r() * 4 | 0), (1.7 + r() * 2.6), 0.4);
+      if (r() < 0.15) add(n, 'tree' + (r() * 3 | 0), (r() < .5 ? -1 : 1) * (4.2 + r() * 3), 0.1);
+    } else {
+      if (r() < 0.7) add(n, 'tree' + (r() * 3 | 0), -(1.3 + r() * 2.8), 0.1);
+      if (r() < 0.7) add(n, 'tree' + (r() * 3 | 0), (1.3 + r() * 2.8), 0.1);
+      if (r() < 0.3) add(n, 'tree' + (r() * 3 | 0), (r() < .5 ? -1 : 1) * (4 + r() * 4), 0.1);
+      if (r() < 0.006) add(n, 'snowman', (r() < .5 ? -1 : 1) * 1.45, 0.12);
+    }
+    // forhindringer på pisten (flere jo længere ned)
+    const leg = stationSeg.findIndex(s => n < s);
+    if (!nearSt && !town && n > 160 && leg > 0 && r() < 0.008 + leg * 0.004)
+      add(n, 'tree' + (r() * 3 | 0), (r() < .5 ? -1 : 1) * (0.25 + r() * 0.6), 0.11);
+  }
+  // stjerner i små rækker
+  for (let n = 60; n < last - 40; n += 45 + (r() * 40 | 0)) {
+    if (stationSeg.some(s => n > s - 80 && n < s + 10)) continue;
+    const o = r() * 1.2 - 0.6, a = r() * 0.5, ph = r() * 6;
+    for (let k = 0; k < 6; k++) {
+      const m = n + k * 4;
+      segments[m].sprites = segments[m].sprites.filter(s => !(s.hw && Math.abs(s.x - (o + Math.sin(ph + k * .7) * a)) < 0.3));
+      add(m, 'star', clamp(o + Math.sin(ph + k * .7) * a, -0.85, 0.85), 0.09);
+    }
+  }
+  // stop: port + bygning
+  stationSeg.forEach((s, i) => {
+    const side = i % 2 ? -1 : 1, b = C.stationer[i].bygning;
+    for (let n = s - 8; n < s + 8; n++) segments[n].sprites = segments[n].sprites.filter(sp => sp.k === 'pole' || Math.sign(sp.x) !== side || Math.abs(sp.x) > 4.5);
+    add(s, 'arch' + i, 0);
+    if (b !== 'by') add(s + 2, 'st' + i, side * 1.55);
+  });
+  add(5, 'sign', 1.55);
+  add(last + 7, 'gift', 0);
+  add(last + 26, 'church', -2.3); add(last + 40, 'house1', 2.1); add(last + 18, 'house2', 2.4);
+}
+
+/* ---------- sprites (tegnes én gang) ---------- */
+const SPR = {};
+function reg(k, c, worldH, ay = 1){ SPR[k] = { c, h: worldH, ar: c.width / c.height, ay }; }
+
+function mkTree(seed){
+  const [c, g] = cv(220, 360), r = rng(seed * 97 + 3);
+  g.fillStyle = '#4a3324'; g.fillRect(101, 300, 18, 60);
+  const tiers = 5, green = ['#1c4a39', '#23573f', '#183f33'][seed % 3];
+  for (let i = 0; i < tiers; i++) {
+    const t = i / (tiers - 1), yb = 318 - t * 225, half = 106 * (1 - t * 0.78), top = yb - 118 * (1 - t * 0.3);
+    const tri = () => { g.beginPath(); g.moveTo(110, top); g.quadraticCurveTo(110 + half * .45, yb - 50, 110 + half, yb); g.quadraticCurveTo(110, yb - 14, 110 - half, yb); g.quadraticCurveTo(110 - half * .45, yb - 50, 110, top); g.closePath(); };
+    g.fillStyle = green; tri(); g.fill();
+    g.save(); tri(); g.clip();
+    g.fillStyle = 'rgba(0,15,25,.28)'; g.fillRect(0, 0, 110, 360);
+    // sne
+    const sd = 0.45 + r() * 0.25;
+    g.fillStyle = '#f6f9fc'; g.beginPath(); g.moveTo(110, top - 4);
+    g.lineTo(110 + half * sd + 6, top + (yb - top) * sd + 4);
+    for (let k = 6; k >= -6; k--) g.lineTo(110 + k / 6 * half * sd, top + (yb - top) * sd * (0.82 + 0.2 * Math.abs(Math.sin(k * 1.7 + seed))));
+    g.closePath(); g.fill();
+    g.fillStyle = 'rgba(150,180,215,.55)'; g.fillRect(0, 0, 108, top + (yb - top) * sd + 8);
+    g.fillStyle = '#ffffff'; g.fillRect(112, 0, 4, top + (yb - top) * sd * .7);
+    g.restore();
+  }
+  return c;
+}
+
+function roundRect(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function snowRoof(g, pts, depth){
+  g.fillStyle = '#f7fafd'; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+  pts.forEach(p => g.lineTo(p[0], p[1]));
+  for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0], pts[i][1] + depth * (0.8 + 0.4 * Math.abs(Math.sin(i * 2.3))));
+  g.closePath(); g.fill();
+}
+function label(g, text, x, y, w, h, bg = '#3b2416', fg = '#ffe3a3', size){
+  g.fillStyle = bg; roundRect(g, x, y, w, h, 8); g.fill();
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 3; roundRect(g, x + 5, y + 5, w - 10, h - 10, 5); g.stroke();
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+  let fs = size || h * 0.56; g.font = `800 ${fs}px 'Barlow Condensed', 'Arial Narrow', sans-serif`;
+  while (g.measureText(text).width > w - 28 && fs > 10) { fs -= 2; g.font = `800 ${fs}px 'Barlow Condensed', 'Arial Narrow', sans-serif`; }
+  g.fillText(text.toUpperCase(), x + w / 2, y + h / 2 + 2);
+}
+
+function mkChalet(name, o = {}){
+  const [c, g] = cv(700, 500);
+  // fundament
+  g.fillStyle = '#8d939b'; g.fillRect(110, 390, 480, 90);
+  g.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 0; i < 14; i++) g.fillRect(118 + i * 34, 398 + (i % 2) * 38, 28, 30);
+  // træväg
+  g.fillStyle = o.wall || '#8a5530'; g.fillRect(110, 220, 480, 172);
+  g.beginPath(); g.moveTo(110, 222); g.lineTo(350, 110); g.lineTo(590, 222); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.14)'; for (let y = 232; y < 390; y += 18) g.fillRect(110, y, 480, 3);
+  // vinduer
+  [[150, 300], [250, 300], [400, 300], [500, 300], [300, 170], [360, 170]].forEach(([x, y], k) => {
+    const w = k > 3 ? 40 : 52, h = k > 3 ? 44 : 56;
+    g.fillStyle = '#ffd27a'; g.fillRect(x, y, w, h);
+    g.fillStyle = 'rgba(255,170,60,.5)'; g.fillRect(x, y + h / 2, w, h / 2);
+    g.fillStyle = '#f3ece0'; g.fillRect(x + w / 2 - 2, y, 4, h); g.fillRect(x, y + h / 2 - 2, w, 4);
+    g.strokeStyle = '#f3ece0'; g.lineWidth = 5; g.strokeRect(x, y, w, h);
+    if (k < 4) { g.fillStyle = o.shutter || '#b8282f'; g.fillRect(x - 16, y - 2, 13, h + 4); g.fillRect(x + w + 3, y - 2, 13, h + 4); }
+  });
+  // altan
+  g.fillStyle = '#5e3a1f'; g.fillRect(100, 262, 500, 10);
+  for (let x = 106; x < 596; x += 14) g.fillRect(x, 262, 7, 30); g.fillRect(100, 290, 500, 6);
+  // dør
+  g.fillStyle = '#4a2c17'; roundRect(g, 330, 350, 50, 40, 6); g.fill();
+  // tag
+  g.fillStyle = '#3b2416'; g.beginPath(); g.moveTo(40, 238); g.lineTo(350, 70); g.lineTo(660, 238); g.lineTo(640, 250); g.lineTo(350, 94); g.lineTo(60, 250); g.fill();
+  snowRoof(g, [[30, 234], [350, 58], [670, 234]], 26);
+  // skorsten
+  g.fillStyle = '#6b6f75'; g.fillRect(470, 92, 34, 60); g.fillStyle = '#f7fafd'; g.fillRect(466, 84, 42, 14);
+  g.fillStyle = 'rgba(255,255,255,.6)'; [[488, 60, 16], [500, 34, 20], [516, 6, 24]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+  label(g, name, 230, 196, 240, 50);
+  if (o.umbrellas) [[40, '#d7262f'], [610, '#1b8a96']].forEach(([x, col]) => {
+    g.fillStyle = '#ddd'; g.fillRect(x + 22, 370, 6, 110);
+    g.fillStyle = col; g.beginPath(); g.moveTo(x - 40, 380); g.quadraticCurveTo(x + 25, 300, x + 90, 380); g.fill();
+    g.fillStyle = '#fff'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(x - 25 + k * 33, 380, 10, 0, Math.PI); g.fill(); }
+    g.fillStyle = '#6a4024'; g.fillRect(x - 20, 440, 90, 10); g.fillRect(x - 10, 450, 8, 30); g.fillRect(x + 52, 450, 8, 30);
+  });
+  if (o.rack) { g.fillStyle = '#3b2416'; g.fillRect(20, 430, 120, 8);
+    ['#d7262f', '#1b8a96', '#e9b23a', '#f2f4f7', '#22553f'].forEach((col, k) => { g.fillStyle = col; g.fillRect(28 + k * 22, 330, 9, 150); g.fillRect(28 + k * 22 + 10, 334, 9, 146); }); }
+  return c;
+}
+
+function mkGondola(name){
+  const [c, g] = cv(760, 520);
+  g.strokeStyle = '#3a4350'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(380, 160); g.lineTo(760, 0); g.stroke(); g.beginPath(); g.moveTo(380, 176); g.lineTo(760, 24); g.stroke();
+  g.fillStyle = '#c9ced5'; g.fillRect(90, 200, 580, 280);
+  g.fillStyle = '#a9b0b9'; g.fillRect(90, 200, 120, 280);
+  g.fillStyle = '#7fb3d6'; g.fillRect(230, 230, 420, 130);
+  g.fillStyle = 'rgba(255,255,255,.35)'; for (let x = 230; x < 650; x += 60) g.fillRect(x, 230, 3, 130);
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.moveTo(240, 360); g.lineTo(320, 230); g.lineTo(360, 230); g.lineTo(280, 360); g.fill();
+  g.fillStyle = '#2b3138'; g.fillRect(470, 390, 140, 90);
+  // gondol
+  g.strokeStyle = '#2b3138'; g.lineWidth = 6; g.beginPath(); g.moveTo(560, 110); g.lineTo(560, 160); g.stroke();
+  g.fillStyle = '#d7262f'; roundRect(g, 515, 150, 90, 74, 14); g.fill();
+  g.fillStyle = '#9fd0ee'; roundRect(g, 526, 162, 68, 30, 6); g.fill();
+  g.fillStyle = '#4a525c'; g.beginPath(); g.moveTo(60, 206); g.lineTo(380, 140); g.lineTo(700, 206); g.fill();
+  snowRoof(g, [[50, 202], [380, 132], [710, 202]], 22);
+  label(g, name, 100, 400, 250, 56, '#d7262f', '#ffffff');
+  return c;
+}
+
+function mkView(name){
+  const [c, g] = cv(520, 520);
+  g.fillStyle = '#6a4024'; g.fillRect(60, 420, 400, 22); g.fillRect(80, 442, 16, 60); g.fillRect(424, 442, 16, 60);
+  g.fillRect(60, 380, 400, 14);
+  g.fillStyle = '#5e6670'; g.fillRect(300, 300, 16, 200);
+  g.save(); g.translate(308, 290); g.rotate(-0.25);
+  g.fillStyle = '#c4ccd6'; roundRect(g, -60, -24, 120, 48, 16); g.fill(); g.fillStyle = '#3c4652'; g.fillRect(50, -20, 22, 40); g.restore();
+  g.fillStyle = '#3b2416'; g.fillRect(126, 120, 14, 300);
+  label(g, name, 20, 90, 260, 70, '#1b8a96', '#ffffff');
+  g.fillStyle = '#f7fafd'; g.fillRect(20, 84, 260, 12);
+  return c;
+}
+
+function mkHouse(seed){
+  const [c, g] = cv(320, 380), r = rng(seed + 50);
+  const wall = ['#f3e6c8', '#ead4cf', '#dfe9e3', '#f6f1ea'][seed % 4], roof = ['#7a2e22', '#4a3020', '#5a2c2c', '#3d4650'][seed % 4];
+  g.fillStyle = wall; g.fillRect(40, 150, 240, 230);
+  g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(40, 150, 70, 230);
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
+    const x = 62 + col * 74, y = 180 + row * 64; g.fillStyle = r() < .6 ? '#ffd27a' : '#6d8aa3'; g.fillRect(x, y, 34, 38);
+    g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(x, y, 34, 38);
+    g.fillStyle = '#2f5d44'; g.fillRect(x - 10, y, 8, 38); g.fillRect(x + 36, y, 8, 38);
+  }
+  g.fillStyle = roof; g.beginPath(); g.moveTo(14, 160); g.lineTo(160, 40); g.lineTo(306, 160); g.fill();
+  snowRoof(g, [[10, 158], [160, 34], [310, 158]], 20);
+  return c;
+}
+function mkChurch(){
+  const [c, g] = cv(300, 700);
+  g.fillStyle = '#f4efe6'; g.fillRect(40, 420, 220, 280); g.fillRect(100, 170, 100, 530);
+  g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(100, 170, 34, 530);
+  g.fillStyle = '#2d3f4a'; g.beginPath(); g.arc(150, 260, 28, 0, 7); g.fill();
+  g.strokeStyle = '#e9b23a'; g.lineWidth = 4; g.beginPath(); g.moveTo(150, 260); g.lineTo(150, 240); g.moveTo(150, 260); g.lineTo(164, 266); g.stroke();
+  g.fillStyle = '#6d8aa3'; [[132, 330], [132, 480], [70, 520], [200, 520]].forEach(([x, y]) => { g.beginPath(); g.moveTo(x, y + 60); g.lineTo(x, y + 14); g.arc(x + 18, y + 14, 18, Math.PI, 0); g.lineTo(x + 36, y + 60); g.fill(); });
+  g.fillStyle = '#3d6b62'; g.beginPath(); g.moveTo(92, 176); g.lineTo(150, 10); g.lineTo(208, 176); g.fill();
+  g.fillStyle = '#e9b23a'; g.fillRect(147, 0, 6, 20);
+  snowRoof(g, [[92, 176], [150, 30], [208, 176]], 8);
+  g.fillStyle = '#5a2c2c'; g.beginPath(); g.moveTo(26, 430); g.lineTo(100, 380); g.lineTo(100, 430); g.fill(); g.beginPath(); g.moveTo(274, 430); g.lineTo(200, 380); g.lineTo(200, 430); g.fill();
+  snowRoof(g, [[26, 428], [100, 378]], 10); snowRoof(g, [[200, 378], [274, 428]], 10);
+  return c;
+}
+function mkGift(){
+  const [c, g] = cv(340, 340);
+  g.fillStyle = 'rgba(255,220,120,.35)'; g.beginPath(); g.arc(170, 200, 160, 0, 7); g.fill();
+  g.fillStyle = '#b81f28'; g.fillRect(50, 150, 240, 180);
+  g.fillStyle = '#d7262f'; g.fillRect(36, 120, 268, 50);
+  g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(50, 170, 240, 14);
+  g.fillStyle = '#e9b23a'; g.fillRect(150, 120, 40, 210); g.fillRect(36, 135, 268, 20);
+  g.beginPath(); g.ellipse(125, 100, 52, 28, -0.4, 0, 7); g.ellipse(215, 100, 52, 28, 0.4, 0, 7); g.fill();
+  g.fillStyle = '#c48f1c'; g.beginPath(); g.arc(170, 115, 18, 0, 7); g.fill();
+  g.fillStyle = '#f7fafd'; g.beginPath(); g.ellipse(170, 122, 140, 12, 0, Math.PI, 0); g.fill();
+  return c;
+}
+function mkStar(){
+  const [c, g] = cv(160, 160);
+  const gr = g.createRadialGradient(80, 80, 10, 80, 80, 80); gr.addColorStop(0, 'rgba(255,230,140,.8)'); gr.addColorStop(1, 'rgba(255,230,140,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 160, 160);
+  g.fillStyle = '#f5c242'; g.strokeStyle = '#fff6d8'; g.lineWidth = 5; g.beginPath();
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 22 : 50; g.lineTo(80 + Math.cos(a) * rr, 82 + Math.sin(a) * rr); }
+  g.closePath(); g.fill(); g.stroke();
+  return c;
+}
+function mkPole(){
+  const [c, g] = cv(24, 300);
+  g.fillStyle = '#f5f5f5'; g.fillRect(6, 0, 12, 300);
+  g.fillStyle = '#d7262f'; g.fillRect(6, 0, 12, 90);
+  g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(6, 0, 4, 300);
+  return c;
+}
+function mkSign(){
+  const [c, g] = cv(400, 360);
+  g.fillStyle = '#5e3a1f'; g.fillRect(190, 120, 20, 240);
+  label(g, 'Schmittenhöhe', 20, 40, 360, 64, '#1f2a44', '#ffffff');
+  label(g, '1965 m', 110, 112, 180, 50, '#d7262f', '#ffffff');
+  g.fillStyle = '#f7fafd'; g.fillRect(20, 34, 360, 12);
+  return c;
+}
+function mkSnowman(){
+  const [c, g] = cv(220, 300);
+  g.fillStyle = '#f7fafd'; [[110, 230, 70], [110, 130, 52], [110, 60, 38]].forEach(([x, y, r]) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); });
+  g.fillStyle = 'rgba(140,170,210,.4)'; g.beginPath(); g.arc(90, 230, 60, 1.3, 4); g.fill();
+  g.fillStyle = '#d7262f'; g.fillRect(64, 92, 92, 16); g.fillRect(124, 100, 16, 50);
+  g.fillStyle = '#1f2a44'; g.fillRect(72, 4, 76, 30); g.fillRect(58, 30, 104, 8);
+  return c;
+}
+function mkBanner(i){
+  const st = C.stationer[i], last = i === NS - 1;
+  const [c, g] = cv(1400, 180);
+  g.fillStyle = last ? '#e9b23a' : '#d7262f'; g.fillRect(0, 0, 1400, 180);
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, 1400, 12); g.fillRect(0, 168, 1400, 12);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(120, 90, 56, 0, 7); g.fill();
+  g.fillStyle = last ? '#b07f12' : '#d7262f'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `800 74px 'Barlow Condensed','Arial Narrow',sans-serif`; g.fillText(last ? '★' : String(i + 1), 120, 94);
+  g.fillStyle = '#fff'; g.font = `800 104px 'Barlow Condensed','Arial Narrow',sans-serif`; g.textAlign = 'left';
+  g.fillText(((last ? 'Ziel · ' : '') + st.navn).toUpperCase(), 210, 96);
+  return c;
+}
+
+function buildSprites(){
+  for (let i = 0; i < 3; i++) reg('tree' + i, mkTree(i), 2300 + i * 350);
+  for (let i = 0; i < 4; i++) reg('house' + i, mkHouse(i), 2600);
+  reg('pole', mkPole(), 1000); reg('star', mkStar(), 520, 1.5); reg('gift', mkGift(), 1100);
+  reg('church', mkChurch(), 6400); reg('sign', mkSign(), 1500); reg('snowman', mkSnowman(), 1100);
+  C.stationer.forEach((st, i) => {
+    const b = st.bygning;
+    if (b === 'gondol') reg('st' + i, mkGondola(st.navn), 2700);
+    else if (b === 'udsigt') reg('st' + i, mkView(st.navn), 1900);
+    else if (b !== 'by') reg('st' + i, mkChalet(st.navn, { umbrellas: b === 'bar', rack: b === 'depot', wall: b === 'depot' ? '#7a4a2a' : undefined, shutter: b === 'bar' ? '#1b8a96' : undefined }), 2700);
+    SPR['arch' + i] = { banner: mkBanner(i) };
+  });
+}
+
+/* ---------- baggrund: himmel, bjerge, sø og by ---------- */
+let BG = {};
+function ridgeLayer(BW, hgt, seed, o){
+  const [c, g] = cv(Math.ceil(BW * DPR), Math.ceil(hgt * DPR)); g.scale(DPR, DPR);
+  const r = rng(seed);
+  // periodisk "value noise" i flere oktaver → takkede, naturlige bjergkamme
+  const oct = [];
+  for (let k = 0; k < 6; k++) { const n = o.n * Math.pow(2, k); oct.push({ n, a: Math.pow(o.rough, k), v: Array.from({ length: n }, r) }); }
+  const noise = (q, t) => { const p = t * q.n, i = Math.floor(p), f = p - i, a = q.v[((i % q.n) + q.n) % q.n], b = q.v[(i + 1) % q.n], s = f * f * (3 - 2 * f); return a + (b - a) * s; };
+  const raw = [];
+  for (let x = 0; x <= BW; x++) {
+    const t = x / BW; let h = 0;
+    oct.forEach((q, k) => { const n = noise(q, t); h += q.a * (k < 3 ? Math.pow(1 - Math.abs(2 * n - 1), o.sharp) : n); });
+    raw.push(h);
+  }
+  const lo = Math.min(...raw), hi = Math.max(...raw);
+  const Y = raw.map(v => hgt - ((v - lo) / (hi - lo)) * hgt * o.amp - o.base * hgt);
+  const snowQ = { n: 40, v: Array.from({ length: 40 }, rng(seed + 5)) }, snowQ2 = { n: 160, v: Array.from({ length: 160 }, rng(seed + 6)) };
+  const fadeD = hgt * 0.28, STEP = 3;
+  const gully = { n: 260, v: Array.from({ length: 260 }, rng(seed + 7)) };
+  for (let x = 0; x < BW; x++) {
+    const y = Y[x], s = (Y[Math.min(BW, x + 2)] - Y[Math.max(0, x - 2)]) / 4;   // px-hældning (+ = faldende mod højre)
+    const lit = clamp(0.5 + s * 1.1, 0, 1);
+    const snowY = hgt * (o.snowline + 0.14 * (noise(snowQ, x / BW) - 0.5) + 0.07 * (noise(snowQ2, x / BW) - 0.5))
+                - clamp(Math.abs(s) - 0.7, 0, 2) * hgt * 0.07 + (noise(gully, x / BW) - 0.5) * hgt * 0.14;
+    for (let d = 0; d < fadeD && y + d < hgt; d += STEP) {
+      const yy = y + d, l = lerp(lit, 0.42, Math.pow(d / fadeD, 0.7));
+      const snow = yy < snowY || d < 2;
+      g.fillStyle = snow ? mix(o.snowShade, o.snowLit, l) : mix(o.rockShade, o.rockLit, l);
+      g.fillRect(x, yy, 1.4, STEP + 0.5);
+    }
+    if (y + fadeD < hgt) { g.fillStyle = mix(o.rockShade, o.rockLit, 0.42); g.fillRect(x, y + fadeD, 1.4, hgt); }
+  }
+  if (o.forest) {
+    const fr = rng(seed + 3), fq = { n: 30, v: Array.from({ length: 30 }, rng(seed + 8)) };
+    for (let x = -6; x < BW + 6; x += 2.5) {
+      const xx = ((Math.round(x) % BW) + BW) % BW;
+      const fy = Math.max(hgt * (o.forest + 0.2 * (noise(fq, xx / BW) - 0.5)), Y[xx] + hgt * 0.1);
+      const th = 4 + fr() * 6;
+      g.fillStyle = mix(o.forestCol, o.rockShade, 0.15 + fr() * 0.3);
+      g.beginPath(); g.moveTo(x, fy - th); g.lineTo(x - th * 0.4, fy + 1); g.lineTo(x + th * 0.4, fy + 1); g.fill();
+      g.fillStyle = o.forestFill; g.fillRect(x - 1.5, fy, 3, hgt - fy);
+    }
+  }
+  // dis i bunden
+  const gr = g.createLinearGradient(0, hgt * 0.4, 0, hgt); gr.addColorStop(0, 'rgba(220,234,246,0)'); gr.addColorStop(1, `rgba(220,234,246,${o.haze})`);
+  g.fillStyle = gr; g.fillRect(0, 0, BW, hgt);
+  return c;
+}
+function buildBackdrop(){
+  const BW = Math.ceil(Math.max(W, H) * 2.4 / 2) * 2;
+  BG = { BW };
+  const skyH = Math.ceil(H0 + 4);
+  let [c, g] = cv(Math.ceil(W * DPR), Math.ceil(skyH * DPR)); g.scale(DPR, DPR);
+  let gr = g.createLinearGradient(0, 0, 0, skyH);
+  gr.addColorStop(0, '#4f8fcf'); gr.addColorStop(0.55, '#9cc7ea'); gr.addColorStop(1, '#e4eef7');
+  g.fillStyle = gr; g.fillRect(0, 0, W, skyH);
+  const sx = W * 0.8, sy = skyH * 0.18;
+  gr = g.createRadialGradient(sx, sy, 0, sx, sy, W * 0.5); gr.addColorStop(0, 'rgba(255,250,225,.95)'); gr.addColorStop(0.08, 'rgba(255,245,210,.55)'); gr.addColorStop(1, 'rgba(255,245,210,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, W, skyH);
+  const r = rng(4);
+  for (let i = 0; i < 5; i++) { const cx = r() * W, cy = skyH * (0.12 + r() * 0.3), cw = W * (0.15 + r() * 0.2);
+    for (let k = 0; k < 6; k++) { const px = cx + (k - 3) * cw * 0.18, py = cy + Math.sin(k) * 6, pr = cw * (0.12 + r() * 0.08);
+      const cg = g.createRadialGradient(px, py, 0, px, py, pr); cg.addColorStop(0, 'rgba(255,255,255,.45)'); cg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = cg; g.fillRect(px - pr, py - pr, pr * 2, pr * 2); } }
+  BG.sky = c; BG.skyH = skyH;
+
+  const farH = Math.ceil(H * 0.34), midH = Math.ceil(H * 0.2);
+  BG.far = ridgeLayer(BW, farH, 21, { n: 6, rough: 0.55, sharp: 1.8, amp: 0.86, base: 0.04, snowline: 0.74, cliff: 1.5,
+    snowLit: hex('#ffffff'), snowShade: hex('#b4c6dc'), rockLit: hex('#8fa2ba'), rockShade: hex('#6f839e'), haze: 0.55 });
+  BG.mid = ridgeLayer(BW, midH, 5, { n: 8, rough: 0.55, sharp: 1.5, amp: 0.7, base: 0.1, snowline: 0.45, cliff: 1.4,
+    snowLit: hex('#f6f9fc'), snowShade: hex('#adc0d4'), rockLit: hex('#6d8a92'), rockShade: hex('#4c6670'), forest: 0.55, forestCol: hex('#264541'), forestFill: '#36524f', haze: 0.35 });
+  BG.farH = farH; BG.midH = midH;
+
+  // by ved søen
+  const TW = 900, TH = 260;
+  [c, g] = cv(TW, TH);
+  const tr = rng(8);
+  for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 34; i++) {
+    const x = 40 + tr() * (TW - 80), w = 22 + tr() * 30, h = 26 + tr() * 34 - layer * 6, y = TH - 30 - layer * 18 - tr() * 10;
+    const col = ['#f3e6c8', '#ead4cf', '#dfe9e3', '#f6f1ea', '#e7dccb'][i % 5];
+    g.fillStyle = mix(hex(col), hex('#c9d9e8'), layer * 0.35); g.fillRect(x, y - h, w, h + 30);
+    g.fillStyle = mix(hex('#6a3a2c'), hex('#9fb2c8'), layer * 0.35); g.beginPath(); g.moveTo(x - 4, y - h); g.lineTo(x + w / 2, y - h - w * 0.55); g.lineTo(x + w + 4, y - h); g.fill();
+    g.fillStyle = '#fbfdff'; g.beginPath(); g.moveTo(x - 4, y - h); g.lineTo(x + w / 2, y - h - w * 0.55); g.lineTo(x + w + 4, y - h); g.lineTo(x + w / 2, y - h - w * 0.4); g.fill();
+    g.fillStyle = 'rgba(255,205,110,.9)'; for (let k = 0; k < 3; k++) if (tr() < .6) g.fillRect(x + 5 + k * (w - 10) / 3, y - h + 8 + (tr() * 2 | 0) * 12, 4, 5);
+  }
+  // kirketårn
+  const kx = TW * 0.46; g.fillStyle = '#f4efe6'; g.fillRect(kx, TH - 160, 26, 160);
+  g.fillStyle = '#3d6b62'; g.beginPath(); g.moveTo(kx - 3, TH - 158); g.lineTo(kx + 13, TH - 232); g.lineTo(kx + 29, TH - 158); g.fill();
+  g.fillStyle = '#2d3f4a'; g.beginPath(); g.arc(kx + 13, TH - 130, 6, 0, 7); g.fill();
+  BG.town = c;
+}
+
+function drawBackdrop(prog){
+  ctx.drawImage(BG.sky, 0, 0, W, BG.skyH);
+  const lakeH = H * (0.022 + 0.05 * prog), lakeTop = H0 - lakeH;
+  const tile = (img, off, y, h) => {
+    const BW = BG.BW, ox = ((off % BW) + BW) % BW;
+    ctx.drawImage(img, -ox, y, BW, h); ctx.drawImage(img, BW - ox, y, BW, h);
+  };
+  tile(BG.far, bgOff * 0.25 + playerX * W * 0.02, lakeTop - BG.farH + 6 + H * 0.06 * (1 - prog), BG.farH);
+  tile(BG.mid, bgOff * 0.55 + playerX * W * 0.04, lakeTop - BG.midH + 4, BG.midH);
+  // sø
+  const gr = ctx.createLinearGradient(0, lakeTop, 0, H0);
+  gr.addColorStop(0, '#5fa9b4'); gr.addColorStop(1, '#2a8794');
+  ctx.fillStyle = gr; ctx.fillRect(0, lakeTop, W, H0 - lakeTop + 2);
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  for (let i = 0; i < 14; i++) { const y = lakeTop + (i / 14) * lakeH, w = W * (0.05 + ((i * 37) % 11) / 40); ctx.fillRect(((i * 197 + T * 8) % (W + 100)) - 50, y, w, 1); }
+  // byen
+  const ts = (0.38 + prog * 0.8) * Math.min(W, H * 0.9) / 900, tw = 900 * ts, th = 260 * ts;
+  ctx.fillStyle = '#e8eef4'; ctx.fillRect(townX - tw * 0.5, H0 - 30 * ts, tw, 30 * ts + 2);
+  ctx.drawImage(BG.town, townX - tw / 2, H0 - th + 3 * ts, tw, th);
+  // dal under horisonten
+  ctx.fillStyle = '#c9dbe9'; ctx.fillRect(0, H0, W, H - H0);
+}
+
+/* ---------- lærred ---------- */
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+let W, H, DPR, H0, F, CAM_H, PLAYER_DIST, SKIER;
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  canvas.width = W * DPR | 0; canvas.height = H * DPR | 0;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  H0 = H * (W < H ? 0.36 : 0.4);
+  F = W / 2;
+  const playerY = H * 0.86, halfPx = Math.min(W * 0.56, H * 0.8);
+  const sp = halfPx / (ROAD_W * F);
+  PLAYER_DIST = CAM_DEPTH / sp;
+  CAM_H = (playerY - H0) / (sp * F);
+  SKIER = Math.min(H * 0.17, W * 0.34);
+  townX = W / 2;
+  buildBackdrop();
+}
+
+/* ---------- spiltilstand ---------- */
+let state = 'intro', position = 0, speed = 0, playerX = 0, steer = 0, lean = 0, crash = 0, crashDir = 1, bgOff = 0, townX = 0, T = 0;
+let stars = save.stars || 0, done = save.done || 0, lastHit = null;
+const keys = {}, touches = new Map();
+const particles = [], flakes = [];
+
+function findSeg(z){ return segments[clamp(Math.floor(z / SEG), 0, segments.length - 1)]; }
+function placeAtStation(n){
+  position = n === 0 ? 0 : stationSeg[n - 1] * SEG + 3 * SEG;
+  speed = 0; playerX = 0;
+}
+
+function project(p, camX, camY, camZ){
+  p.camera.x = -camX; p.camera.y = p.world.y - camY; p.camera.z = p.world.z - camZ;
+  const s = p.screen.scale = CAM_DEPTH / p.camera.z;
+  p.screen.x = W / 2 + s * p.camera.x * F;
+  p.screen.y = H0 - s * p.camera.y * F;
+  p.screen.w = s * ROAD_W * F;
+}
+
+const OFF_A = hex('#eaf1f8'), OFF_B = hex('#e2ebf4'), PIS_A = hex('#fbfdff'), PIS_B = hex('#f2f6fb'), EDGE = hex('#d4e1ee'), LINE = hex('#e7eef6'), FOG = hex('#dfeaf4');
 
 function render(){
-  app.innerHTML = '';
-  window.scrollTo(0, 0);
-  if (step >= 1 && step <= N) {
-    app.appendChild($(`<div class="top"><div class="bar"><i style="width:${((step - 1) / N) * 100}%"></i></div><small>${step} / ${N}</small></div>`));
-    requestAnimationFrame(() => requestAnimationFrame(() => { const i = app.querySelector('.bar i'); if (i) i.style.width = (step / N * 100) + '%'; }));
+  const pz = position + PLAYER_DIST;
+  const base = findSeg(position), bPct = (position % SEG) / SEG;
+  const pSeg = findSeg(pz), pPct = (pz % SEG) / SEG;
+  const playerY = lerp(pSeg.p1.world.y, pSeg.p2.world.y, pPct);
+  const prog = clamp(pz / finalZ, 0, 1);
+
+  let x = 0, dx = -(base.curve * bPct);
+  const list = [];
+  for (let n = 0; n < DRAW; n++) {
+    const seg = segments[base.i + n]; if (!seg) break;
+    seg.fog = Math.pow(n / DRAW, 1.6) * 0.92;
+    project(seg.p1, playerX * ROAD_W - x, playerY + CAM_H, position);
+    project(seg.p2, playerX * ROAD_W - x - dx, playerY + CAM_H, position);
+    x += dx; dx += seg.curve;
+    if (seg.p1.camera.z <= CAM_DEPTH) continue;
+    list.push(seg);
   }
-  const s = $('<section class="screen"></section>');
-  app.appendChild(s); current = s;
-  if (step === 0) start(s);
-  else if (step <= N) POST[C.poster[step - 1].type](s, C.poster[step - 1]);
-  else finale(s);
+  if (list.length) townX = lerp(townX, clamp(list[list.length - 1].p2.screen.x, W * 0.15, W * 0.85), 0.05);
+
+  drawBackdrop(prog);
+  let playerDrawn = false;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const seg = list[i];
+    drawSegment(seg);
+    drawSprites(seg);
+    if (!playerDrawn && seg.i <= pSeg.i) { drawSkier(); playerDrawn = true; }
+  }
+  if (!playerDrawn) drawSkier();
+  drawParticles();
 }
 
-function head(s, p){
-  s.insertAdjacentHTML('beforeend', `<h2>${fmt(p.titel)}</h2>${p.tekst && !['gaade'].includes(p.type) ? `<p class="lead">${fmt(p.tekst)}</p>` : ''}`);
+function drawSegment(seg){
+  const a = seg.p1.screen, b = seg.p2.screen;
+  if (b.y >= a.y || a.y < 0 && b.y < 0) return;
+  const f = seg.fog, top = Math.max(b.y, -2);
+  ctx.fillStyle = mix(seg.band ? OFF_A : OFF_B, FOG, f); ctx.fillRect(0, top, W, a.y - top + 1);
+  const quad = (x1, w1, x2, w2, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x1 - w1, a.y + .5); ctx.lineTo(x1 + w1, a.y + .5); ctx.lineTo(x2 + w2, b.y); ctx.lineTo(x2 - w2, b.y); ctx.fill(); };
+  quad(a.x, a.w * 1.06, b.x, b.w * 1.06, mix(EDGE, FOG, f));
+  quad(a.x, a.w, b.x, b.w, mix(seg.band ? PIS_A : PIS_B, FOG, f));
+  if (f < 0.6) {
+    const col = mix(LINE, FOG, f);
+    for (const k of [-0.72, -0.4, -0.12, 0.2, 0.5, 0.8]) quad(a.x + a.w * k, a.w * 0.012, b.x + b.w * k, b.w * 0.012, col);
+  }
 }
 
-function nej(fb, el){
-  fb.className = 'feedback bad';
-  fb.textContent = C.forkert[nejI++ % C.forkert.length];
-  restart(el || fb); buzz([30, 40, 30]);
+function drawSprites(seg){
+  const s1 = seg.p1.screen;
+  for (const sp of seg.sprites) {
+    if (sp.gone) continue;
+    if (sp.k.startsWith('arch')) { drawArch(seg, SPR[sp.k].banner); continue; }
+    const d = SPR[sp.k], sc = s1.scale;
+    const h = d.h * sc * F; if (h < 1.5) continue;
+    const w = h * d.ar, sx = s1.x + sc * sp.x * ROAD_W * F;
+    if (sx + w < -20 || sx - w > W + 20) continue;
+    let sy = s1.y;
+    if (sp.k === 'star') sy -= h * 0.25 + Math.sin(T * 4 + seg.i) * h * 0.08;
+    ctx.globalAlpha = 1 - seg.fog * 0.85;
+    // skygge
+    if (sp.k.startsWith('tree') || sp.k === 'star' || sp.k === 'gift') { ctx.fillStyle = 'rgba(80,110,150,.18)'; ctx.beginPath(); ctx.ellipse(sx + w * 0.1, s1.y, w * 0.38, w * 0.08, 0, 0, 7); ctx.fill(); }
+    ctx.drawImage(d.c, sx - w / 2, sy - h * (d.ay === 1 ? 1 : 0.5) - (d.ay === 1 ? 0 : h * 0.3), w, h);
+    ctx.globalAlpha = 1;
+  }
 }
 
-function solved(s, fb, msg){
-  fb.className = 'feedback good';
+function drawArch(seg, banner){
+  const s = seg.p1.screen, sc = s.scale;
+  const ph = 2700 * sc * F, pw = Math.max(2, 110 * sc * F), bh = 560 * sc * F;
+  if (ph < 2) return;
+  const lx = s.x - s.w * 1.04, rx = s.x + s.w * 1.04;
+  ctx.globalAlpha = 1 - seg.fog * 0.85;
+  ctx.fillStyle = '#2b3138';
+  ctx.fillRect(lx - pw / 2, s.y - ph, pw, ph); ctx.fillRect(rx - pw / 2, s.y - ph, pw, ph);
+  ctx.drawImage(banner, lx - pw / 2, s.y - ph, rx - lx + pw, bh);
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- skiløberen ---------- */
+const SK = { jakke: C.skiloeber.jakke, bukser: C.skiloeber.bukser, hjelm: C.skiloeber.hjelm, haar: C.skiloeber.haar, ski: C.skiloeber.ski };
+function line(x1, y1, x2, y2, w, col){ ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function drawSkier(){
+  const S = SKIER, cx = W / 2, by = H * 0.86 + (state === 'ski' ? Math.sin(T * 9) * S * 0.006 : 0);
+  const l = lean, crashing = crash > 0;
+  ctx.fillStyle = 'rgba(70,100,140,.25)'; ctx.beginPath(); ctx.ellipse(cx, by + S * 0.02, S * 0.3, S * 0.05, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(cx, by);
+  if (crashing) { const k = 1 - crash / 1.1; ctx.rotate(crashDir * Math.sin(Math.min(1, k * 2.5) * Math.PI / 2) * 1.35); ctx.translate(0, S * 0.12 * Math.sin(Math.min(1, k * 2.5) * Math.PI)); }
+  // ski
+  for (const side of [-1, 1]) {
+    const fx = side * S * 0.085 + l * S * 0.02, tip = -S * 0.3, tipX = fx + l * S * 0.16;
+    ctx.fillStyle = SK.ski; ctx.beginPath();
+    ctx.moveTo(fx - S * 0.03, S * 0.05); ctx.lineTo(fx + S * 0.03, S * 0.05); ctx.lineTo(tipX + S * 0.017, tip); ctx.quadraticCurveTo(tipX, tip - S * 0.03, tipX - S * 0.017, tip); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(fx - S * 0.004, -S * 0.08, S * 0.008, S * 0.1);
+  }
+  ctx.rotate(l * 0.2);
+  const hipY = -S * 0.42, shY = -S * 0.74, bend = S * 0.05;
+  // ben
+  for (const side of [-1, 1]) {
+    const fx = side * S * 0.085, kx = side * S * 0.07 + l * S * 0.05;
+    line(fx, -S * 0.02, kx, -S * 0.22, S * 0.075, SK.bukser);
+    line(kx, -S * 0.22, side * S * 0.06, hipY + bend * 0.2, S * 0.085, SK.bukser);
+    ctx.fillStyle = '#2b3138'; roundRect(ctx, fx - S * 0.045, -S * 0.07, S * 0.09, S * 0.09, S * 0.02); ctx.fill();
+  }
+  // stave
+  for (const side of [-1, 1]) {
+    const hx = side * S * 0.2, hy = -S * 0.48;
+    line(hx, hy, side * S * 0.32 - l * S * 0.05, S * 0.02, S * 0.014, '#3a4350');
+    ctx.fillStyle = '#3a4350'; ctx.beginPath(); ctx.arc(side * S * 0.32 - l * S * 0.05, S * 0.0, S * 0.018, 0, 7); ctx.fill();
+  }
+  // krop
+  ctx.fillStyle = SK.jakke; roundRect(ctx, -S * 0.15, shY, S * 0.3, hipY - shY + S * 0.06, S * 0.07); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.12)'; roundRect(ctx, -S * 0.15, shY, S * 0.1, hipY - shY + S * 0.06, S * 0.06); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(-S * 0.15, hipY - S * 0.1, S * 0.3, S * 0.025);
+  // arme
+  for (const side of [-1, 1]) {
+    line(side * S * 0.13, shY + S * 0.05, side * S * 0.21, -S * 0.56, S * 0.07, SK.jakke);
+    line(side * S * 0.21, -S * 0.56, side * S * 0.2, -S * 0.48, S * 0.065, SK.jakke);
+    ctx.fillStyle = '#1f2a44'; ctx.beginPath(); ctx.arc(side * S * 0.2, -S * 0.47, S * 0.035, 0, 7); ctx.fill();
+  }
+  // hestehale
+  const sw = Math.sin(T * 6) * S * 0.02 - l * S * 0.05;
+  ctx.fillStyle = SK.haar; ctx.beginPath(); ctx.moveTo(-S * 0.04, -S * 0.83);
+  ctx.quadraticCurveTo(sw - S * 0.05, -S * 0.72, sw, -S * 0.66); ctx.quadraticCurveTo(sw + S * 0.05, -S * 0.72, S * 0.04, -S * 0.83); ctx.fill();
+  // hjelm
+  ctx.fillStyle = SK.hjelm; ctx.beginPath(); ctx.arc(0, -S * 0.86, S * 0.1, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.1)'; ctx.beginPath(); ctx.arc(0, -S * 0.86, S * 0.1, Math.PI * 0.5, Math.PI * 1.5); ctx.fill();
+  ctx.fillStyle = '#1f2a44'; ctx.fillRect(-S * 0.1, -S * 0.86, S * 0.2, S * 0.028);
+  ctx.fillStyle = SK.ski; ctx.fillRect(-S * 0.035, -S * 0.86, S * 0.07, S * 0.028);
+  ctx.restore();
+
+  // sne-sprøjt
+  const turning = Math.abs(l) > 0.35 && speed > 2500, braking = state === 'stopping' && speed > 300;
+  if ((turning || braking) && particles.length < 160) {
+    const n = braking ? 4 : 2;
+    for (let i = 0; i < n; i++) {
+      const dir = braking ? (Math.random() < .5 ? -1 : 1) : -Math.sign(l);
+      particles.push({ x: cx + dir * S * 0.12 + (Math.random() - .5) * S * 0.1, y: by, vx: dir * (40 + Math.random() * 120) * S / 120, vy: -(60 + Math.random() * 120) * S / 120, life: 0.7, r: S * (0.015 + Math.random() * 0.025) });
+    }
+  }
+}
+function drawParticles(){
+  for (const p of particles) { ctx.globalAlpha = Math.max(0, p.life / 0.7) * 0.9; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // snefald
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (const f of flakes) { ctx.beginPath(); ctx.arc(f.x * W, f.y * H, f.r, 0, 7); ctx.fill(); }
+}
+
+/* ---------- opdatering ---------- */
+function update(dt){
+  T += dt;
+  for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; if (p.life <= 0) particles.splice(i, 1); }
+  const sp = speed / MAX;
+  for (const f of flakes) { f.y += (0.04 + f.r * 0.02 + sp * 0.25 * f.r / 2) * dt; f.x += (Math.sin(T + f.p) * 0.01 - steer * sp * 0.08) * dt; if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); } f.x = (f.x + 1) % 1; }
+
+  const kb = (keys.ArrowLeft || keys.a ? -1 : 0) + (keys.ArrowRight || keys.d ? 1 : 0);
+  let tc = 0; touches.forEach(v => tc += v);
+  steer = state === 'ski' && crash <= 0 ? clamp(kb + tc, -1, 1) : 0;
+  lean = lerp(lean, state === 'stopping' ? 0.15 * Math.sign(lean || 1) : steer, Math.min(1, dt * 7));
+
+  if (state !== 'ski' && state !== 'stopping') return;
+  const pz = position + PLAYER_DIST, seg = findSeg(pz);
+  const ddx = dt * 2.1 * sp;
+  playerX += ddx * steer;
+  playerX -= ddx * sp * seg.curve * CENTRIF;
+
+  if (crash > 0) { crash -= dt; speed = Math.max(0, speed - 40000 * dt); if (crash < 0.5) playerX = lerp(playerX, clamp(playerX, -0.9, 0.9), Math.min(1, dt * 4)); }
+  else if (state === 'stopping') {
+    speed = Math.max(0, speed - BRAKE * dt);
+    playerX = lerp(playerX, clamp(playerX, -0.5, 0.5), Math.min(1, dt * 3));
+    if (speed <= 0) ankomst();
+  } else {
+    if (Math.abs(playerX) > 1.08) speed = speed > OFF_MAX ? Math.max(OFF_MAX, speed - 9000 * dt) : Math.min(OFF_MAX, speed + ACCEL * dt);
+    else speed = Math.min(MAX, speed + ACCEL * dt * (1 - sp * 0.5));
+  }
+  const old = position;
+  position += speed * dt;
+  bgOff += seg.curve * (position - old) / SEG * W * 0.006;
+  playerX = clamp(playerX, -2.4, 2.4);
+
+  // stop forude?
+  if (state === 'ski' && done < NS) {
+    const dist = stationSeg[done] * SEG - (position + PLAYER_DIST);
+    if (dist <= speed * speed / (2 * BRAKE) + SEG * 6) state = 'stopping';
+  }
+  // kollision
+  for (const s of [findSeg(position + PLAYER_DIST), findSeg(position + PLAYER_DIST + SEG)]) {
+    for (const sp2 of s.sprites) {
+      if (!sp2.hw || sp2.gone || sp2 === lastHit) continue;
+      if (Math.abs(playerX - sp2.x) < sp2.hw + PLAYER_HW) {
+        if (sp2.k === 'star') { sp2.gone = true; stars++; hud(); popup('+1', '#ffd75e'); buzz(8); }
+        else if (crash <= 0 && state === 'ski') {
+          lastHit = sp2; crash = 1.1; crashDir = playerX < sp2.x ? -1 : 1; buzz([40, 30, 60]);
+          const tab = Math.min(stars, C.faldKoster); stars -= tab; hud(); popup(tab ? `Av! −${tab} ★` : 'Av!', '#fff');
+          playerX += crashDir * 0.12;
+        }
+      }
+    }
+  }
+}
+
+function popup(txt, col){
+  const el = $(`<div class="pop" style="left:${W / 2}px;top:${H * 0.86 - SKIER * 1.15}px;color:${col}">${esc(txt)}</div>`);
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1000);
+}
+
+/* ---------- HUD ---------- */
+const hudEl = document.getElementById('hud'), tipEl = document.getElementById('tip'), ui = document.getElementById('ui');
+const dotsEl = document.getElementById('dots');
+dotsEl.innerHTML = C.stationer.map(() => '<i></i>').join('');
+function hud(){
+  const prog = clamp((position + PLAYER_DIST) / finalZ, 0, 1);
+  document.querySelector('#alt span').textContent = Math.round(1965 - (1965 - 757) * prog) + ' m';
+  document.querySelector('#stars span').textContent = `${stars} / ${C.stjernekrav}`;
+  document.getElementById('stars').classList.toggle('nok', stars > C.stjernekrav);
+  [...dotsEl.children].forEach((d, i) => { d.className = i < done ? 'done' : i === done ? 'now' : ''; });
+}
+
+/* ---------- input ---------- */
+addEventListener('keydown', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; if (e.key.startsWith('Arrow') && state === 'ski') e.preventDefault(); });
+addEventListener('keyup', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+canvas.addEventListener('pointerdown', e => { touches.set(e.pointerId, e.clientX < W / 2 ? -1 : 1); try { canvas.setPointerCapture(e.pointerId); } catch(_){} });
+canvas.addEventListener('pointermove', e => { if (touches.has(e.pointerId)) touches.set(e.pointerId, e.clientX < W / 2 ? -1 : 1); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => canvas.addEventListener(t, e => touches.delete(e.pointerId)));
+addEventListener('blur', () => { touches.clear(); for (const k in keys) keys[k] = false; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- skærme ---------- */
+function showIntro(){
+  const first = done === 0;
+  const el = $(`<div class="intro"><div class="box">
+    <p class="eyebrow">${esc(C.intro.eyebrow)}</p>
+    <h1>${fmt(C.intro.titel)}</h1>
+    <p>${fmt(first ? C.intro.tekst : `Du er nået til stop ${done + 1} af ${NS}.`)}</p></div>
+    <div class="start"><p>Saml over ${C.stjernekrav} stjerner på vejen. Vælter du, mister du ${C.faldKoster}.</p>
+    <button class="btn">${esc(first ? C.intro.knap : C.intro.fortsaet)}</button></div></div>`);
+  el.querySelector('.btn').onclick = () => {
+    el.style.transition = 'opacity .4s'; el.style.opacity = 0; setTimeout(() => el.remove(), 400);
+    hudEl.classList.remove('off'); state = 'ski'; buzz(20);
+    if (first) { tipEl.classList.remove('off'); setTimeout(() => tipEl.classList.add('off'), 4500); }
+  };
+  ui.appendChild(el);
+}
+
+let card = null;
+// ved sidste stop skal hun have over C.stjernekrav stjerner, ellers op og køre pisten igen
+function ankomst(){
+  if (done < NS - 1 || stars > C.stjernekrav) { openStation(done); return; }
+  state = 'challenge'; speed = 0; touches.clear();
+  card = $(`<div class="veil"><div class="sheet">
+    <header><span class="piste gold">★</span><div><small>Stop ${NS} af ${NS}</small><h2>${esc(C.stationer[NS - 1].navn)}</h2></div></header>
+    <div class="body"><h3>Du mangler <em>${C.stjernekrav + 1 - stars}</em> ${C.stjernekrav + 1 - stars === 1 ? 'stjerne' : 'stjerner'}</h3>
+    <p class="lead">Du har ${stars}, og du skal have over ${C.stjernekrav} for at få gaven. Tag liften op og kør pisten igen. Opgaverne har du klaret, så du kan køre lige igennem.</p></div>
+    <div class="foot"><button class="btn">Tag liften op</button></div></div></div>`);
+  card.querySelector('.btn').onclick = () => {
+    card.classList.add('out'); const c = card; setTimeout(() => c.remove(), 350); card = null;
+    stars = 0; crash = 0; lastHit = null; lean = 0; buildTrack(); placeAtStation(0); hud(); state = 'ski'; buzz(15);
+  };
+  ui.appendChild(card);
+}
+function openStation(i){
+  if (state === 'challenge') return;
+  state = 'challenge'; speed = 0; touches.clear();
+  const st = C.stationer[i], last = i === NS - 1;
+  card = $(`<div class="veil"><div class="sheet">
+    <header><span class="piste ${last ? 'gold' : ''}">${last ? '★' : i + 1}</span><div><small>Stop ${i + 1} af ${NS}</small><h2>${esc(st.navn)}</h2></div></header>
+    <div class="body"></div><div class="foot"></div></div></div>`);
+  ui.appendChild(card);
+  const body = card.querySelector('.body');
+  body.insertAdjacentHTML('beforeend', `<h3>${fmt(st.titel)}</h3>${st.tekst && st.type !== 'gaade' ? `<p class="lead">${fmt(st.tekst)}</p>` : ''}`);
+  POST[st.type](body, st);
+}
+function solved(body, fb, msg){
+  fb.className = 'feedback good' + (fb.classList.contains('center') ? ' center' : '');
   fb.textContent = msg || 'Korrekt.';
   buzz(25);
-  const wrap = $(`<div class="next"><button class="btn">${step === N ? 'Åbn din gave' : 'Videre'}</button></div>`);
-  wrap.querySelector('button').onclick = () => go(step + 1);
-  s.appendChild(wrap);
-  requestAnimationFrame(() => wrap.classList.add('in'));
-  setTimeout(() => wrap.scrollIntoView({ behavior: 'smooth', block: 'end' }), 120);
+  done++; hud();
+  const last = done >= NS;
+  const btn = $(`<button class="btn ${last ? '' : 'dark'}">${last ? 'Åbn din gave' : 'Ski videre'}</button>`);
+  btn.onclick = () => {
+    card.classList.add('out'); const c = card; setTimeout(() => c.remove(), 350); card = null;
+    if (last) setTimeout(finale, 300); else { state = 'ski'; buzz(15); }
+  };
+  card.querySelector('.foot').appendChild(btn);
+  setTimeout(() => btn.scrollIntoView({ behavior: 'smooth', block: 'end' }), 150);
 }
-
+let nejI = 0;
+function nej(fb, el){ fb.className = 'feedback bad'; fb.textContent = C.forkert[nejI++ % C.forkert.length]; restart(el || fb); buzz([30, 40, 30]); }
 function makeHint(p){
   const el = $('<div class="hint" hidden><button class="btn ghost" type="button">Få et hint</button></div>');
   let n = 0;
   el.querySelector('button').onclick = () => { el.innerHTML = `<p>${fmt(p.hint)}</p>`; };
-  return { el,
-    fail(){ if (p.hint && ++n >= 2) el.hidden = false; },
-    show(){ if (p.hint) el.hidden = false; },
-    hide(){ el.hidden = true; } };
+  return { el, fail(){ if (p.hint && ++n >= 2) el.hidden = false; }, show(){ if (p.hint) el.hidden = false; }, hide(){ el.hidden = true; } };
 }
 
-/* ---------- Start ---------- */
-function start(s){
-  s.classList.add('start');
-  s.innerHTML = `
-    <h1>Hej og glædelig jul, <span class="secret">${esc(C.navn)}</span></h1>
-    <p class="lead sub">${fmt(C.undertekst)}</p>
-    <p class="troll"></p>
-    <div class="spacer"></div>
-    <button class="btn">${esc(C.startKnap)}</button>`;
-  const btn = s.querySelector('.btn'), troll = s.querySelector('.troll'), name = s.querySelector('.secret');
-  let i = 0;
-  btn.onclick = () => {
-    troll.textContent = C.startTroll[Math.min(i, C.startTroll.length - 1)];
-    troll.classList.remove('swap'); void troll.offsetWidth; troll.classList.add('swap');
-    btn.classList.remove('jiggle'); void btn.offsetWidth; btn.classList.add('jiggle');
-    buzz(15);
-    i++;
-    if (i >= C.startTroll.length) name.classList.add('pulse');
-  };
-  name.onclick = () => { buzz([20, 30, 60]); go(1); };
-}
-
-/* ---------- Poster ---------- */
+/* ---------- udfordringerne ---------- */
 const POST = {
-
   flygt(s, p){
-    head(s, p);
     const zone = $(`<div class="zone"><button class="btn yes">${esc(p.ja)}</button><button class="btn no">${esc(p.nej)}</button></div>`);
     const fb = $('<p class="feedback"></p>');
     s.append(zone, fb);
     const yes = zone.querySelector('.yes'), no = zone.querySelector('.no');
-    let flees = 0, scale = 1, done = false;
+    let flees = 0, scale = 1, ok = false;
     const tired = () => flees >= p.flugt.length;
     function flee(e){
-      if (done || tired()) return;
-      e.preventDefault();
-      flees++;
+      if (ok || tired()) return;
+      e.preventDefault(); flees++;
       const maxX = zone.clientWidth - yes.offsetWidth, maxY = zone.clientHeight - yes.offsetHeight;
       let x, y, tries = 0;
-      do { x = Math.random() * maxX; y = Math.random() * maxY; tries++; }
-      while (tries < 20 && Math.hypot(x - yes.offsetLeft, y - yes.offsetTop) < 90);
+      do { x = Math.random() * maxX; y = Math.random() * maxY; tries++; } while (tries < 20 && Math.hypot(x - yes.offsetLeft, y - yes.offsetTop) < 90);
       yes.style.left = x + 'px'; yes.style.top = y + 'px';
-      fb.className = 'feedback'; fb.textContent = p.flugt[flees - 1];
-      buzz(10);
+      fb.className = 'feedback'; fb.textContent = p.flugt[flees - 1]; buzz(10);
     }
     yes.addEventListener('pointerdown', flee);
     yes.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') flee(e); });
-    yes.onclick = () => {
-      if (!tired() || done) return;
-      done = true; no.disabled = true;
-      solved(s, fb, p.ok);
-    };
+    yes.onclick = () => { if (!tired() || ok) return; ok = true; no.disabled = true; solved(s, fb, p.ok); };
     no.onclick = () => {
-      if (done) return;
-      scale = Math.min(scale + .3, 2.6);
-      no.style.transform = `scale(${scale})`;
-      fb.className = 'feedback bad';
-      fb.textContent = p.nejSvar[Math.floor(Math.random() * p.nejSvar.length)];
-      buzz(20);
+      if (ok) return;
+      scale = Math.min(scale + .3, 2.4); no.style.transform = `scale(${scale})`;
+      fb.className = 'feedback bad'; fb.textContent = p.nejSvar[Math.random() * p.nejSvar.length | 0]; buzz(20);
     };
   },
 
   gaade(s, p){
-    head(s, p);
     s.insertAdjacentHTML('beforeend', `<p class="riddle">${fmt(p.tekst)}</p>`);
-    const form = $('<form><input class="answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Dit svar"><p class="feedback"></p><button class="btn">Tjek svar</button></form>');
+    const form = $('<form><input class="answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Dit svar"><p class="feedback"></p><button class="btn dark">Tjek svar</button></form>');
     const inp = form.querySelector('input'), fb = form.querySelector('.feedback'), btn = form.querySelector('.btn');
     const h = makeHint(p);
     s.append(form, h.el);
@@ -369,7 +1139,6 @@ const POST = {
   },
 
   kort(s, p){
-    head(s, p);
     const ph = $('<div class="photo"><span>📷 [Billede her]</span></div>');
     if (p.billede) { const img = new Image(); img.alt = ''; img.onload = () => { ph.innerHTML = ''; ph.appendChild(img); }; img.src = p.billede; }
     const m = $('<div class="map"></div>');
@@ -377,36 +1146,32 @@ const POST = {
     const h = makeHint(p);
     s.append(ph, m, fb, h.el);
     if (!window.L) { fb.textContent = 'Kortet kunne ikke indlæses. Tjek internetforbindelsen.'; return; }
-    requestAnimationFrame(() => {
+    setTimeout(() => {
       const map = L.map(m, { zoomControl: false }).setView(p.start, p.zoom);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+      L.tileLayer(KORT_URL, { attribution: 'Kort © Esri', maxZoom: 16 }).addTo(map);
       const target = L.latLng(p.sted), r = p.radius || 300;
-      let pin = null, done = false;
+      let pin = null, ok = false;
       map.on('click', e => {
-        if (done) return;
+        if (ok) return;
         const d = map.distance(e.latlng, target);
-        const icon = L.divIcon({ className: 'pin', iconSize: [18, 18] });
-        if (pin) pin.setLatLng(e.latlng); else pin = L.marker(e.latlng, { icon }).addTo(map);
+        if (pin) pin.setLatLng(e.latlng); else pin = L.marker(e.latlng, { icon: L.divIcon({ className: 'pin', iconSize: [18, 18] }) }).addTo(map);
         if (d <= r) {
-          done = true; pin.remove(); h.hide();
-          L.circle(target, { radius: r, color: '#2f6b45', weight: 1, fillOpacity: .12 }).addTo(map);
+          ok = true; pin.remove(); h.hide();
+          L.circle(target, { radius: r, color: '#16866a', weight: 1, fillOpacity: .12 }).addTo(map);
           L.marker(target, { icon: L.divIcon({ className: 'pin good', iconSize: [22, 22] }) }).addTo(map);
           map.flyTo(target, 15, { duration: 1.2 });
           solved(s, fb, p.ok);
-        } else {
-          fb.className = 'feedback bad'; fb.textContent = varme(d); buzz(30); h.fail();
-        }
+        } else { fb.className = 'feedback bad'; fb.textContent = varme(d); buzz(30); h.fail(); }
       });
-    });
+      setTimeout(() => map.invalidateSize(), 400);
+    }, 560);
   },
 
   quiz(s, p){
-    head(s, p);
     const opts = $('<div class="options"></div>');
     const fb = $('<p class="feedback"></p>');
     const fine = $(`<p class="fine">${esc(p.skjult)}</p>`);
-    const form = $('<form hidden><input class="answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Skriv det rigtige svar"><button class="btn" style="margin-top:12px">Tjek svar</button></form>');
+    const form = $('<form hidden><input class="answer" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Skriv det rigtige svar"><button class="btn dark" style="margin-top:12px">Tjek svar</button></form>');
     p.svar.forEach(t => {
       const b = $(`<button class="opt">${esc(t)}</button>`);
       b.onclick = () => { b.classList.add('wrong'); b.disabled = true; nej(fb, b); };
@@ -417,53 +1182,221 @@ const POST = {
       e.preventDefault();
       const inp = form.querySelector('input');
       if (!inp.value.trim()) return;
-      if (p.rigtigeSvar.map(norm).includes(norm(inp.value))) {
-        inp.disabled = true; form.querySelector('.btn').hidden = true; solved(s, fb, p.ok);
-      } else nej(fb, inp);
+      if (p.rigtigeSvar.map(norm).includes(norm(inp.value))) { inp.disabled = true; form.querySelector('.btn').hidden = true; solved(s, fb, p.ok); }
+      else nej(fb, inp);
     };
-    s.append(opts, form, fb);
-    s.insertAdjacentHTML('beforeend', '<div class="spacer"></div>');
-    s.appendChild(fine);
+    s.append(opts, form, fb, fine);
+  },
+
+  dato(s, p){
+    const ph = $('<div class="photo"><span>📷 [Billede her]</span></div>');
+    if (p.billede) { const img = new Image(); img.alt = ''; img.onload = () => { ph.innerHTML = ''; ph.appendChild(img); }; img.src = p.billede; }
+    const today = new Date().toISOString().slice(0, 10);
+    const form = $(`<form><input class="answer" type="date" max="${today}" required><p class="feedback">Vælg en dato.</p><button class="btn dark">Tjek dato</button></form>`);
+    const inp = form.querySelector('input'), fb = form.querySelector('.feedback'), btn = form.querySelector('.btn');
+    const h = makeHint(p);
+    s.append(ph, form, h.el);
+    const day = v => { const [y, m, d] = v.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+    const target = day(p.dato), tol = p.margin ?? 0;
+    const pretty = v => { const [y, m, d] = v.split('-').map(Number); return `${d}. ${MDR[m - 1]} ${y}`; };
+    form.onsubmit = e => {
+      e.preventDefault();
+      if (!inp.value) return;
+      const diff = day(inp.value) - target;
+      if (Math.abs(diff) <= tol) {
+        inp.disabled = true; btn.hidden = true; h.hide();
+        solved(s, fb, `${p.ok} ${pretty(p.dato)}.`);
+        return;
+      }
+      const [gy, gm] = inp.value.split('-').map(Number), [ty, tm] = p.dato.split('-').map(Number);
+      const vej = diff > 0 ? 'tidligere' : 'senere';
+      let msg;
+      if (gy !== ty) msg = Math.abs(gy - ty) > 1 ? `Ikke engang tæt på. Det var flere år ${vej}.` : `Forkert år. Det var ${vej}.`;
+      else if (gm !== tm) msg = `Rigtigt år! Men forkert måned. Det var ${vej}.`;
+      else msg = Math.abs(diff) <= 3 ? `Så tæt på. Lidt ${vej}.` : `Rigtig måned! Dagen var ${vej}.`;
+      fb.className = 'feedback bad'; fb.textContent = msg; restart(inp); buzz([30, 40, 30]); h.fail();
+    };
+  },
+
+  raekkefolge(s, p){
+    // p.billeder står i den rigtige rækkefølge; de vises blandet
+    const n = p.billeder.length, idx = [...Array(n).keys()];
+    let order;
+    do { order = idx.slice().sort(() => Math.random() - .5); } while (n > 1 && order.every((v, i) => v === i));
+    const grid = $('<div class="tiles"></div>');
+    const fb = $('<p class="feedback">Tryk på det ældste billede først.</p>');
+    const btn = $('<button class="btn dark" hidden>Tjek rækkefølgen</button>');
+    const h = makeHint(p);
+    const picks = [], tiles = [];
+    order.forEach(k => {
+      const b = p.billeder[k];
+      const t = $(`<button type="button" class="tile"><b></b></button>`);
+      if (b.billede) { const img = new Image(); img.alt = ''; img.style.objectPosition = b.fokus || ''; img.onload = () => t.prepend(img); img.src = b.billede; }
+      t.dataset.k = k;
+      t.onclick = () => {
+        if (ok) return;
+        const at = picks.indexOf(k);
+        if (at >= 0) picks.splice(at, 1); else picks.push(k);
+        paint(); buzz(8);
+      };
+      tiles.push(t); grid.appendChild(t);
+    });
+    s.append(grid, fb, btn, h.el);
+    let ok = false;
+    function paint(){
+      tiles.forEach(t => { const at = picks.indexOf(+t.dataset.k); t.classList.toggle('on', at >= 0); t.querySelector('b').textContent = at >= 0 ? at + 1 : ''; });
+      btn.hidden = picks.length < n;
+      if (picks.length < n) { fb.className = 'feedback'; fb.textContent = picks.length ? `Og så? (${picks.length} af ${n})` : 'Tryk på det ældste billede først.'; }
+      else { fb.className = 'feedback'; fb.textContent = 'Er du sikker?'; }
+    }
+    btn.onclick = () => {
+      const right = picks.filter((k, i) => k === i).length;
+      if (right === n) {
+        ok = true; btn.hidden = true; h.hide(); grid.classList.add('done');
+        tiles.forEach(t => {
+          const b = p.billeder[+t.dataset.k];
+          t.classList.replace('on', 'right');
+          if (b.tekst) t.insertAdjacentHTML('beforeend', `<figcaption>${esc(b.tekst)}</figcaption>`);
+        });
+        solved(s, fb, p.ok);
+        return;
+      }
+      fb.className = 'feedback bad';
+      fb.textContent = right === 0 ? 'Ingen af dem sidder rigtigt.' : `${right} af ${n} sidder rigtigt.`;
+      restart(grid); buzz([30, 40, 30]); h.fail();
+      picks.length = 0; setTimeout(() => { tiles.forEach(t => { t.classList.remove('on'); t.querySelector('b').textContent = ''; }); btn.hidden = true; }, 900);
+    };
+  },
+
+  omraade(s, p){
+    const memo = $('<div class="memo"><small></small></div>');
+    const m = $('<div class="map"></div>');
+    const fb = $('<p class="feedback">Tryk på kortet, hvor billedet er taget. Du kan zoome ind.</p>');
+    s.append(memo, fb, m);   // svaret står over kortet, så det altid kan ses
+    if (!window.L) { fb.textContent = 'Kortet kunne ikke indlæses. Tjek internetforbindelsen.'; return; }
+    const n = p.billeder.length;
+    let i = 0, busy = false, ok = false;
+    function show(){
+      memo.querySelector('small').textContent = `Minde ${i + 1} af ${n}`;
+      memo.querySelector('img')?.remove();
+      const b = p.billeder[i], img = new Image(); img.alt = ''; img.style.objectPosition = b.fokus || '';
+      img.onload = () => { memo.style.aspectRatio = b.format || ''; memo.prepend(img); }; img.src = b.billede;
+    }
+    show();
+    const km = d => (d / 1000).toLocaleString('da-DK', { maximumFractionDigits: d >= 10000 ? 0 : 1 }) + ' km';
+    setTimeout(() => {
+      const map = L.map(m, { zoomControl: false }).setView(p.start, p.zoom);
+      L.tileLayer(KORT_URL, { attribution: 'Kort © Esri', maxZoom: 16 }).addTo(map);
+      setTimeout(() => map.invalidateSize(), 400);
+      let pin = null;
+      map.on('click', e => {
+        if (busy || ok) return;
+        const b = p.billeder[i], target = L.latLng(b.sted), r = (b.radius || 25) * 1000;
+        const d = map.distance(e.latlng, target);
+        if (pin) pin.setLatLng(e.latlng); else pin = L.marker(e.latlng, { icon: L.divIcon({ className: 'pin', iconSize: [18, 18] }) }).addTo(map);
+        if (d <= r) {
+          busy = true; pin.remove(); pin = null;
+          L.circle(target, { radius: r, color: '#16866a', weight: 1.5, fillOpacity: .15 }).addTo(map);
+          map.flyTo(target, 8, { duration: 1.2 });
+          fb.className = 'feedback good'; fb.textContent = `Ja. ${b.navn}.`; buzz(25);
+          setTimeout(() => {
+            i++; busy = false;
+            if (i >= n) { ok = true; solved(s, fb, p.ok); return; }
+            show(); map.flyTo(p.start, p.zoom, { duration: 1 });
+            fb.className = 'feedback'; fb.textContent = 'Og det her?';
+          }, 2200);
+        } else {
+          const ord = d > 500000 ? 'Langt fra.' : d > 150000 ? 'Koldt.' : d > 60000 ? 'Varmere.' : 'Tæt på!';
+          fb.className = 'feedback bad'; fb.textContent = `${ord} ${km(d)} væk.`; restart(fb); buzz(30);
+        }
+      });
+    }, 560);
+  },
+
+  puslespil(s, p){
+    const N = p.brikker || 3, NN = N * N;
+    const board = $(`<div class="puzzle" style="grid-template-columns:repeat(${N},1fr)"><div class="peek"></div></div>`);
+    const fb = $('<p class="feedback">Tryk på to brikker for at bytte dem.</p>');
+    const peek = $('<button type="button" class="btn ghost peekbtn">Hold for at se billedet</button>');
+    s.append(board, fb, peek);
+    // pos[i] = hvilken brik der ligger på plads i
+    let pos;
+    do { pos = [...Array(NN).keys()].sort(() => Math.random() - .5); } while (pos.filter((k, i) => k === i).length > 1);
+    const cells = pos.map(() => { const c = $('<button type="button" class="pc"></button>'); board.insertBefore(c, board.lastElementChild); return c; });
+    let ar = 1, sel = -1, ok = false, moves = 0;
+    function paint(){
+      const S = board.clientWidth, gap = ok ? 0 : 3, t = (S - gap * (N - 1)) / N;
+      const bw = ar >= 1 ? S * ar : S, bh = ar >= 1 ? S : S / ar, ox = (S - bw) / 2, oy = (S - bh) / 2;
+      cells.forEach((c, i) => {
+        const k = pos[i], r = k / N | 0, col = k % N;
+        c.style.backgroundSize = `${bw}px ${bh}px`;
+        c.style.backgroundPosition = `${ox - col * (t + gap)}px ${oy - r * (t + gap)}px`;
+        c.classList.toggle('sel', i === sel);
+      });
+    }
+    const img = new Image();
+    img.onload = () => {
+      ar = img.naturalWidth / img.naturalHeight;
+      const url = `url("${encodeURI(p.billede)}")`;
+      cells.forEach(c => c.style.backgroundImage = url);
+      board.querySelector('.peek').style.backgroundImage = url;
+      paint();
+    };
+    img.src = p.billede;
+    new ResizeObserver(paint).observe(board);
+    cells.forEach((c, i) => c.onclick = () => {
+      if (ok) return;
+      if (sel < 0) { sel = i; buzz(6); }
+      else if (sel === i) sel = -1;
+      else {
+        [pos[sel], pos[i]] = [pos[i], pos[sel]]; sel = -1; moves++; buzz(10);
+        const right = pos.filter((k, j) => k === j).length;
+        if (right === NN) {
+          ok = true; peek.remove(); board.classList.add('done');
+          setTimeout(paint, 0); setTimeout(paint, 520);
+          solved(s, fb, p.ok);
+        } else { fb.className = 'feedback'; fb.textContent = `${right} af ${NN} brikker sidder rigtigt.`; }
+      }
+      paint();
+    });
+    const show = on => e => { e.preventDefault(); if (!ok) board.classList.toggle('peeking', on); };
+    peek.addEventListener('pointerdown', show(true));
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => peek.addEventListener(ev, show(false)));
+    peek.addEventListener('contextmenu', e => e.preventDefault());
   },
 
   laas(s, p){
-    head(s, p);
-    const code = String(p.kode), H = 56;
+    const code = String(p.kode), HH = 56;
     const lock = $('<div class="lock"></div>'), wheels = [];
     [...code].forEach((_, i) => {
       if ((p.skille || []).includes(i)) lock.insertAdjacentHTML('beforeend', '<span class="sep">·</span>');
       const w = $(`<div class="wheel"><div class="pad"></div>${[...Array(10).keys()].map(n => `<div>${n}</div>`).join('')}<div class="pad"></div></div>`);
       let t; w.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(check, 120); }, { passive: true });
       w.addEventListener('scrollend', check);
-      [...w.children].forEach((d, n) => { if (!d.classList.contains('pad')) d.onclick = () => w.scrollTo({ top: (n - 1) * H, behavior: 'smooth' }); });
+      [...w.children].forEach((d, n) => { if (!d.classList.contains('pad')) d.onclick = () => w.scrollTo({ top: (n - 1) * HH, behavior: 'smooth' }); });
       wheels.push(w); lock.appendChild(w);
     });
     const fb = $('<p class="feedback center">Drej hjulene.</p>');
     const h = makeHint(p);
     s.append(lock, fb, h.el);
-    setTimeout(() => h.show(), 30000);
-    let done = false, last = '0'.repeat(code.length);
+    const ht = setTimeout(() => h.show(), 30000);
+    let ok = false, lastV = '0'.repeat(code.length);
     function check(){
-      if (done) return;
-      const v = wheels.map(w => Math.round(w.scrollTop / H)).join('');
-      if (v === last) return;
-      last = v; buzz(5);
-      if (v === code) {
-        done = true; lock.classList.add('open'); h.hide();
-        wheels.forEach(w => w.style.overflow = 'hidden');
-        fb.classList.add('center'); solved(s, fb, p.ok); fb.classList.add('center');
-      }
+      if (ok) return;
+      const v = wheels.map(w => Math.round(w.scrollTop / HH)).join('');
+      if (v === lastV) return;
+      lastV = v; buzz(5);
+      if (v === code) { ok = true; clearTimeout(ht); lock.classList.add('open'); h.hide(); wheels.forEach(w => w.style.overflow = 'hidden'); solved(s, fb, p.ok); }
     }
   },
 
   ryst(s, p){
-    head(s, p);
     const bar = $('<div class="load"><i></i><span>0%</span></div>');
     const fb = $('<p class="feedback"></p>');
     const fine = $(`<p class="fine" hidden>${esc(p.fallback)}</p>`);
     s.append(bar, fb, fine);
     const fill = bar.querySelector('i'), pct = bar.querySelector('span');
-    let stuck = false, done = false, shakes = 0, taps = 0, permBtn = null, last = null, lastShake = 0;
+    let stuck = false, ok = false, shakes = 0, taps = 0, permBtn = null, last = null, lastShake = 0;
     const set = x => { fill.style.width = x + '%'; pct.textContent = Math.floor(x) + '%'; };
     const t0 = performance.now();
     (function grow(t){
@@ -472,18 +1405,17 @@ const POST = {
       set(99 * (1 - Math.pow(1 - k, 3)));
       if (k < 1) requestAnimationFrame(grow); else stuckNow();
     })(t0);
-    function say(m){ if (!done) { fb.className = 'feedback'; fb.textContent = m; } }
+    function say(m){ if (!ok) { fb.className = 'feedback'; fb.textContent = m; } }
     function stuckNow(){
       stuck = true;
-      setTimeout(() => say(p.beskeder[0]), 1500);
-      setTimeout(() => { say(p.beskeder[1]); listen(); }, 4000);
-      setTimeout(() => { if (!done) fine.hidden = false; }, 10000);
+      setTimeout(() => say(p.beskeder[0]), 1200);
+      setTimeout(() => { say(p.beskeder[1]); listen(); }, 3500);
+      setTimeout(() => { if (!ok) fine.hidden = false; }, 9000);
     }
     function listen(){
       if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
         permBtn = $('<button class="btn ghost">Tillad bevægelsessensor</button>');
-        permBtn.onclick = () => DeviceMotionEvent.requestPermission()
-          .then(r => { if (r === 'granted') { permBtn.remove(); addEventListener('devicemotion', onMotion); } }).catch(() => {});
+        permBtn.onclick = () => DeviceMotionEvent.requestPermission().then(r => { if (r === 'granted') { permBtn.remove(); addEventListener('devicemotion', onMotion); } }).catch(() => {});
         s.appendChild(permBtn);
       } else addEventListener('devicemotion', onMotion);
     }
@@ -496,12 +1428,11 @@ const POST = {
       }
       last = { x: a.x, y: a.y, z: a.z };
     }
-    function jolt(){ if (!stuck || done) return; bar.classList.remove('jolt'); void bar.offsetWidth; bar.classList.add('jolt'); buzz(30); }
-    bar.onclick = () => { if (!stuck || done) return; jolt(); if (++taps >= 8) finish(); };
+    function jolt(){ if (!stuck || ok) return; restart(bar, 'jolt'); buzz(30); }
+    bar.onclick = () => { if (!stuck || ok) return; jolt(); if (++taps >= 8) finish(); };
     function finish(){
-      if (done || !stuck) return;
-      done = true;
-      removeEventListener('devicemotion', onMotion);
+      if (ok || !stuck) return;
+      ok = true; removeEventListener('devicemotion', onMotion);
       fine.hidden = true; if (permBtn) permBtn.remove();
       bar.classList.add('full'); set(100);
       solved(s, fb, p.ok);
@@ -510,28 +1441,80 @@ const POST = {
 };
 
 function varme(d){
-  const afstand = d >= 1000
-    ? (d / 1000).toLocaleString('da-DK', { maximumFractionDigits: d >= 10000 ? 0 : 1 }) + ' km'
-    : Math.round(d / 10) * 10 + ' m';
+  const afstand = d >= 1000 ? (d / 1000).toLocaleString('da-DK', { maximumFractionDigits: d >= 10000 ? 0 : 1 }) + ' km' : Math.round(d / 10) * 10 + ' m';
   const ord = d > 50000 ? 'Iskoldt.' : d > 10000 ? 'Koldt.' : d > 3000 ? 'Lunkent.' : d > 1000 ? 'Varmere.' : 'Varmt!';
   return `${ord} ${afstand} væk.`;
 }
 
-/* ---------- Finale ---------- */
-function finale(s){
+/* ---------- finale: skipasset ---------- */
+function finale(){
+  state = 'finale'; hudEl.classList.add('off');
   const g = C.gave;
-  s.classList.add('finale');
-  s.innerHTML = `
-    <p class="eyebrow">${esc(g.eyebrow)}</p>
-    <h1>${fmt(g.titel)}</h1>
-    <p class="details">${esc(g.detaljer)}</p>
-    <p class="lead">${fmt(g.tekst)}</p>
-    <p class="sig">${fmt(g.fra)}</p>`;
-  [...s.children].forEach((el, i) => el.style.animationDelay = (0.3 + i * 0.7) + 's');
+  const linje = (tag, cls, t) => t ? `<${tag} class="${cls}">${fmt(t)}</${tag}>` : '';
+  const el = $(`<div class="finale"><div style="width:100%;max-width:380px;margin:auto">
+    <div class="pass">
+      <div class="hero">
+        <svg viewBox="0 0 380 210" aria-hidden="true">
+          <defs><linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c5f8c"/><stop offset="1" stop-color="#a9d3e6"/></linearGradient></defs>
+          <rect width="380" height="210" fill="url(#himmel)"/>
+          <circle cx="292" cy="82" r="25" fill="#f4c651"/>
+          <path d="M0 150 52 98 84 124 138 68 186 122 226 92 276 136 322 104 380 148V210H0z" fill="#5b87a3"/>
+          <path d="M138 68 112 95 126 91 136 102 147 92 162 95zM52 98 33 117 47 113 57 119 68 111zM226 92 206 107 221 105 230 114 246 110zM322 104 303 117 318 115 328 122 343 119z" fill="#fff"/>
+          <path d="M0 172C70 138 130 150 190 160S320 150 380 134V210H0z" fill="#fff"/>
+          <path d="M236 152C190 166 300 172 252 184S200 196 214 210H296C284 198 330 190 322 178S250 166 252 151z" fill="#dce9f2"/>
+          <g fill="#23594a"><path d="m150 128 13 34h-26zM171 137l10 26h-20zM342 112l14 38h-28zM364 118l12 32h-24zM318 128l9 25h-18z"/></g>
+          <path d="M224 210C218 198 258 194 262 184" fill="none" stroke="#d7262f" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 7"/>
+        </svg>
+        <b>Skipas</b><span>${esc(g.pasTekst)}</span>
+      </div>
+      <div class="holder">${g.billede ? `<img src="${esc(g.billede)}" alt="" style="object-position:${esc(g.fokus || 'center')}">` : ''}<p>Gælder for<b>${esc(C.navn)}</b></p></div>
+      <div class="main">
+        ${linje('h1', '', g.titel)}${linje('p', 'details', g.detaljer)}${linje('p', 'lead', g.tekst)}${linje('p', 'sig', g.fra)}
+      </div>
+      <div class="meta"><div><small>Fra</small><b>Schmittenhöhe</b></div><div><small>Til</small><b>Zell am See</b></div><div><small>Stjerner</small><b>★ ${stars}</b></div></div>
+    </div>
+    <button class="again">Kør turen igen</button></div></div>`);
+  [...el.querySelectorAll('.main > *')].forEach((e, i) => e.style.animationDelay = (1 + i * 0.45) + 's');
+  el.querySelector('.again').onclick = () => { location.href = location.pathname; };
+  ui.appendChild(el);
   buzz([40, 60, 80]);
+  for (let i = 0; i < 80; i++) flakes.push({ x: Math.random(), y: Math.random() - 1, r: 1 + Math.random() * 3, p: Math.random() * 6 });
 }
 
-render();
+/* ---------- start ---------- */
+let lastT = 0;
+function frame(t){
+  const dt = Math.min(0.05, (t - lastT) / 1000 || 0); lastT = t;
+  update(dt);
+  render();
+  if (state === 'ski' || state === 'stopping') hud();
+  requestAnimationFrame(frame);
+}
+
+async function boot(){
+  try { await Promise.race([document.fonts.ready, wait(2500)]); } catch(e){}
+  resize();
+  buildSprites();
+  buildTrack();
+  for (let i = 0; i < 45; i++) flakes.push({ x: Math.random(), y: Math.random(), r: 0.8 + Math.random() * 2, p: Math.random() * 6 });
+  let rt, lastW = innerWidth;
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => {
+    if (state === 'challenge' && innerWidth === lastW) return;   // fx mobiltastatur – ignorer
+    lastW = innerWidth; const pz = position + PLAYER_DIST; resize(); position = Math.max(0, pz - PLAYER_DIST);
+  }, 250); });
+  placeAtStation(Math.min(done, NS - 1));
+  hud();
+  if (done >= NS) { placeAtStation(NS); finale(); }
+  else if (Q.has('card')) { openStation(done); hudEl.classList.remove('off'); }
+  else if (Q.has('demo')) {
+    state = 'ski'; hudEl.classList.remove('off');
+    for (let i = 0; i < (+Q.get('sim') || 0) * 60 && state !== 'challenge'; i++) update(1 / 60);   // test: spol frem
+  }
+  else showIntro();
+  if (Q.has('still')) document.head.appendChild($('<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>'));
+  requestAnimationFrame(frame);
+}
+boot();
 </script>
 </body>
 </html>
