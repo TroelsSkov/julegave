@@ -1,12 +1,12 @@
 # Julegave 🎄⛷️
 
-Et lille skispil til Mia: hun står på ski ned ad Schmittenhöhe mod Zell am See og stopper undervejs ved poster med gåder. Gaven venter nede i byen ved søen og bliver afsløret som et skipas.
+Et lille skispil til Mia: hun står på ski ned ad Schmittenhöhe mod Zell am See og stopper undervejs ved poster med gåder. Gaven venter nede i byen ved søen og bliver afsløret som et gavekort.
 
 ## Ret indholdet
 Alt indhold står i `C`-objektet øverst i `<script>` i `index.html`. Tekst i [firkantede klammer] er pladsholdere.
 
 - `stationer`: stoppene i rækkefølge. Hvert stop har et `navn` (står på porten og hytten), en `bygning` (`gondol`, `hytte`, `udsigt`, `bar`, `depot` eller `by`) og en udfordring (`type`: `raekkefolge`, `puslespil`, `omraade`, `dato`, `flygt`, `gaade`, `kort`, `quiz`, `laas` eller `ryst`).
-- `gave`: teksten på skipasset til sidst.
+- `gave`: teksten på gavekortet til sidst. Tomme felter bliver ikke vist.
 - `stjernekrav`: hun skal have over så mange stjerner ved sidste stop, ellers må hun køre pisten igen fra toppen med 0 stjerner (uden opgaverne). `faldKoster` er hvor mange stjerner et fald koster.
 - `skiloeber`: farverne på Mias jakke, hjelm, hår og ski.
 

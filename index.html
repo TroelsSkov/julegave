@@ -180,31 +180,34 @@
   .load.full span{color:#fff}
   .load.jolt{animation:shake .3s}
 
-  /* ---------- Finale: skipas ---------- */
+  /* ---------- Finale: gavekort ---------- */
   .finale{position:fixed;inset:0;overflow-y:auto;display:flex;align-items:center;justify-content:center;
           padding:calc(env(safe-area-inset-top, 0px) + 20px) 18px calc(env(safe-area-inset-bottom, 0px) + 20px);
           background:rgba(12,28,48,.55);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);animation:fade .8s both}
-  .pass{position:relative;width:100%;max-width:380px;background:#fbf7ee;border-radius:24px;overflow:hidden;margin:auto;
-        box-shadow:0 30px 60px rgba(0,20,40,.45);animation:passIn 1.1s cubic-bezier(.2,.9,.25,1) .3s both;-webkit-user-select:text;user-select:text}
-  @keyframes passIn{from{opacity:0;transform:translateY(60px) rotate(-6deg) scale(.9)}}
-  .pass .hero{position:relative;color:#fff}
-  .pass .hero svg{display:block;width:100%;height:auto}
-  .pass .hero b{position:absolute;left:22px;top:18px;font:800 46px/.9 var(--cond);letter-spacing:.01em}
-  .pass .hero span{position:absolute;right:22px;top:21px;font:700 17px/1 var(--cond)}
-  .pass .holder{position:relative;display:flex;align-items:flex-end;gap:14px;padding:0 22px;margin-top:-52px}
-  .pass .holder img{flex:none;width:96px;height:112px;object-fit:cover;border:4px solid #fbf7ee;border-radius:12px;background:#dfe5ec}
-  .pass .holder p{font:600 14px/1.2 var(--sans);color:var(--muted);padding-bottom:4px}
-  .pass .holder p b{display:block;font:800 32px/1 var(--cond);color:var(--ink)}
-  .pass .main{padding:20px 22px 22px}
-  .pass .main > *{animation:rise .8s cubic-bezier(.2,.7,.2,1) both}
-  .pass h1{font:800 clamp(34px,9.6vw,42px)/1 var(--cond);text-wrap:balance}
-  .pass h1 em{font-style:normal;color:var(--red)}
-  .pass .details{font:700 19px/1.25 var(--cond);color:#7b7048;margin-top:8px}
-  .pass .lead{margin-top:14px;color:var(--ink)}
-  .pass .sig{font:600 17px var(--sans);margin-top:12px;color:var(--ink)}
-  .pass .meta{display:flex;justify-content:space-between;gap:12px;padding:14px 22px 16px;border-top:2px dashed #d9d0b8}
-  .pass .meta small{display:block;font:500 13px/1.3 var(--sans);color:var(--muted)}
-  .pass .meta b{font:800 20px/1.1 var(--cond);white-space:nowrap}
+  .gavekort{position:relative;width:100%;border-radius:20px;overflow:hidden;color:var(--ink);
+        filter:drop-shadow(0 24px 34px rgba(0,20,40,.45));animation:kortIn 1.1s cubic-bezier(.2,.9,.25,1) .3s both;-webkit-user-select:text;user-select:text}
+  @keyframes kortIn{from{opacity:0;transform:translateY(60px) rotate(-6deg) scale(.9)}}
+  /* hak i siderne, hvor kortet kan rives over */
+  .gavekort .front{position:relative;color:#fff;
+        --hak:radial-gradient(circle 11px at 0 100%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 100%,#0000 97%,#000) right/51% 100% no-repeat;
+        -webkit-mask:var(--hak);mask:var(--hak)}
+  .gavekort .front svg{display:block;width:100%;height:auto}
+  .gavekort .front b{position:absolute;left:24px;top:22px;font:800 clamp(42px,14vw,56px)/.9 var(--cond);letter-spacing:.005em}
+  .gavekort .front span{position:absolute;left:24px;bottom:20px;font:700 18px/1 var(--cond);color:#f3dca0}
+  .gavekort .main{position:relative;background:#fbf7ee;padding:26px 24px 22px;
+        --hak:radial-gradient(circle 11px at 0 0,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 11px at 100% 0,#0000 97%,#000) right/51% 100% no-repeat;
+        -webkit-mask:var(--hak);mask:var(--hak)}
+  .gavekort .main::before{content:"";position:absolute;left:18px;right:18px;top:0;border-top:2px dashed #cdc3a6}
+  .gavekort .main > *{animation:rise .8s cubic-bezier(.2,.7,.2,1) both}
+  .gavekort small{display:block;font:500 14px/1.3 var(--sans);color:var(--muted)}
+  .gavekort h1{font:800 clamp(36px,11vw,46px)/1 var(--cond);text-wrap:balance;margin-top:2px}
+  .gavekort h1 em{font-style:normal;color:var(--red)}
+  .gavekort .details{font:700 19px/1.25 var(--cond);color:#7b7048;margin-top:8px}
+  .gavekort .lead{margin-top:12px;color:var(--ink)}
+  .gavekort .felter{display:flex;gap:18px;margin-top:22px}
+  .gavekort .felter div{flex:1;min-width:0;border-bottom:2px solid #d9d0b8;padding-bottom:5px}
+  .gavekort .felter b{display:block;font:800 26px/1.1 var(--cond);overflow-wrap:anywhere}
+  .gavekort .betalt{margin-top:16px}
   .again{display:block;margin:14px auto 0;background:none;border:0;color:rgba(255,255,255,.75);font:600 13px var(--sans);text-decoration:underline;cursor:pointer}
 </style>
 </head>
@@ -259,7 +262,6 @@ const C = {
         { billede: "Billeder/Italien.jpg" },
         { billede: "Billeder/Østrig.jpg", fokus: "50% 27%" }   // fokus: hvilken del af billedet der vises (vandret, lodret)
       ],
-      hint: "[Hint] Tænk på hvad vi havde på.",
       ok: "Lige præcis. Hvilke ture." },
 
     { navn: "Almhütte", bygning: "hytte",
@@ -289,7 +291,6 @@ const C = {
       titel: "Skiskabet er låst med en dato, du *burde* kende",
       tekst: "Dagen vi blev kærester.\nDag · måned",
       kode: "1310", skille: [2],
-      hint: "Det var en tirsdag i efteråret 2020.",
       ok: "Klik. 13. oktober 2020." },
 
     { navn: "Zell am See", bygning: "by",
@@ -301,13 +302,13 @@ const C = {
       ok: "Sådan. Den løsnede sig." }
   ],
 
+  // Gavekortet til sidst. Tomme felter ("") bliver ikke vist.
   gave: {
-    titel: "[Jeg tager dig ud at *spise*.]",
-    detaljer: "[Restaurant] · [Dato, kl.]",
-    tekst: "[En personlig besked fra dig]",
-    fra: "[– Dit navn]",
-    pasTekst: "Jul 2026",
-    billede: "Billeder/Skiferie.jpg", fokus: "62% 50%"   // pasfoto på skipasset
+    titel: "Et *weekendophold*",
+    detaljer: "",
+    tekst: "En hel weekend væk, kun os to.",
+    fra: "Troels",
+    kortTekst: "Jul 2026"
   }
 };
 
@@ -1006,7 +1007,7 @@ dotsEl.innerHTML = C.stationer.map(() => '<i></i>').join('');
 function hud(){
   const prog = clamp((position + PLAYER_DIST) / finalZ, 0, 1);
   document.querySelector('#alt span').textContent = Math.round(1965 - (1965 - 757) * prog) + ' m';
-  document.querySelector('#stars span').textContent = `${stars} / ${C.stjernekrav}`;
+  document.querySelector('#stars span').textContent = stars;
   document.getElementById('stars').classList.toggle('nok', stars > C.stjernekrav);
   [...dotsEl.children].forEach((d, i) => { d.className = i < done ? 'done' : i === done ? 'now' : ''; });
 }
@@ -1027,7 +1028,7 @@ function showIntro(){
     <p class="eyebrow">${esc(C.intro.eyebrow)}</p>
     <h1>${fmt(C.intro.titel)}</h1>
     <p>${fmt(first ? C.intro.tekst : `Du er nået til stop ${done + 1} af ${NS}.`)}</p></div>
-    <div class="start"><p>Saml over ${C.stjernekrav} stjerner på vejen. Vælter du, mister du ${C.faldKoster}.</p>
+    <div class="start"><p>Husk at samle stjernerne på vejen. Vælter du, mister du ${C.faldKoster}.</p>
     <button class="btn">${esc(first ? C.intro.knap : C.intro.fortsaet)}</button></div></div>`);
   el.querySelector('.btn').onclick = () => {
     el.style.transition = 'opacity .4s'; el.style.opacity = 0; setTimeout(() => el.remove(), 400);
@@ -1446,35 +1447,33 @@ function varme(d){
   return `${ord} ${afstand} væk.`;
 }
 
-/* ---------- finale: skipasset ---------- */
+/* ---------- finale: gavekortet ---------- */
 function finale(){
   state = 'finale'; hudEl.classList.add('off');
   const g = C.gave;
   const linje = (tag, cls, t) => t ? `<${tag} class="${cls}">${fmt(t)}</${tag}>` : '';
   const el = $(`<div class="finale"><div style="width:100%;max-width:380px;margin:auto">
-    <div class="pass">
-      <div class="hero">
-        <svg viewBox="0 0 380 210" aria-hidden="true">
-          <defs><linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c5f8c"/><stop offset="1" stop-color="#a9d3e6"/></linearGradient></defs>
-          <rect width="380" height="210" fill="url(#himmel)"/>
-          <circle cx="292" cy="82" r="25" fill="#f4c651"/>
-          <path d="M0 150 52 98 84 124 138 68 186 122 226 92 276 136 322 104 380 148V210H0z" fill="#5b87a3"/>
-          <path d="M138 68 112 95 126 91 136 102 147 92 162 95zM52 98 33 117 47 113 57 119 68 111zM226 92 206 107 221 105 230 114 246 110zM322 104 303 117 318 115 328 122 343 119z" fill="#fff"/>
-          <path d="M0 172C70 138 130 150 190 160S320 150 380 134V210H0z" fill="#fff"/>
-          <path d="M236 152C190 166 300 172 252 184S200 196 214 210H296C284 198 330 190 322 178S250 166 252 151z" fill="#dce9f2"/>
-          <g fill="#23594a"><path d="m150 128 13 34h-26zM171 137l10 26h-20zM342 112l14 38h-28zM364 118l12 32h-24zM318 128l9 25h-18z"/></g>
-          <path d="M224 210C218 198 258 194 262 184" fill="none" stroke="#d7262f" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 7"/>
+    <div class="gavekort">
+      <div class="front">
+        <svg viewBox="0 0 380 200" aria-hidden="true">
+          <rect width="380" height="200" fill="#1f5444"/>
+          <path d="M0 122h380v26H0zM281 0h26v200h-26z" fill="#d7262f"/>
+          <path d="M0 126h380M0 144h380M285 0v200M303 0v200" stroke="#f0a29c" stroke-width="1" opacity=".55"/>
+          <path d="M288 140 262 186 277 183 283 196 299 142zM300 140 326 186 311 183 305 196 289 142z" fill="#b81f28"/>
+          <path d="M294 135C272 98 232 92 230 116S266 150 294 135zM294 135C316 98 356 92 358 116S322 150 294 135z" fill="#e2353e"/>
+          <path d="M294 135C276 115 248 107 246 118S272 138 294 135zM294 135C312 115 340 107 342 118S316 138 294 135z" fill="#a31a23"/>
+          <rect x="282" y="122" width="24" height="26" rx="8" fill="#ee4a52"/>
         </svg>
-        <b>Skipas</b><span>${esc(g.pasTekst)}</span>
+        <b>Gavekort</b><span>${esc(g.kortTekst)}</span>
       </div>
-      <div class="holder">${g.billede ? `<img src="${esc(g.billede)}" alt="" style="object-position:${esc(g.fokus || 'center')}">` : ''}<p>Gælder for<b>${esc(C.navn)}</b></p></div>
       <div class="main">
-        ${linje('h1', '', g.titel)}${linje('p', 'details', g.detaljer)}${linje('p', 'lead', g.tekst)}${linje('p', 'sig', g.fra)}
+        <small>Gælder til</small>${linje('h1', '', g.titel)}${linje('p', 'details', g.detaljer)}${linje('p', 'lead', g.tekst)}
+        <div class="felter"><div><small>Til</small><b>${esc(C.navn)}</b></div>${g.fra ? `<div><small>Fra</small><b>${esc(g.fra)}</b></div>` : ''}</div>
+        <small class="betalt">Betalt med ${stars} stjerner</small>
       </div>
-      <div class="meta"><div><small>Fra</small><b>Schmittenhöhe</b></div><div><small>Til</small><b>Zell am See</b></div><div><small>Stjerner</small><b>★ ${stars}</b></div></div>
     </div>
     <button class="again">Kør turen igen</button></div></div>`);
-  [...el.querySelectorAll('.main > *')].forEach((e, i) => e.style.animationDelay = (1 + i * 0.45) + 's');
+  [...el.querySelectorAll('.main > *')].forEach((e, i) => e.style.animationDelay = (1 + i * 0.3) + 's');
   el.querySelector('.again').onclick = () => { location.href = location.pathname; };
   ui.appendChild(el);
   buzz([40, 60, 80]);
